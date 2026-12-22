@@ -276,6 +276,23 @@ th{color:#57d9bd!important}
  section.wide{grid-column:1/-1!important}
 }
 
+
+/* Layout repair: keep mobile single-column and desktop toggle intentional */
+main{width:calc(100% - 28px)!important;max-width:640px!important;display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:16px!important;margin:0 auto!important;padding:20px 0 60px!important}
+main>header,main>section{grid-column:1/-1!important;min-width:0!important}
+html[data-view=mobile] main{max-width:640px!important;grid-template-columns:minmax(0,1fr)!important}
+html[data-view=mobile] main>section{grid-column:1/-1!important}
+@media(min-width:860px){
+ html[data-view=desktop] main{max-width:1180px!important;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)!important;gap:20px!important;padding:24px 24px 60px!important}
+ html[data-view=desktop] main>header,html[data-view=desktop] main>section.wide{grid-column:1/-1!important}
+ html[data-view=desktop] main>section[data-page=calc]:nth-of-type(1){grid-column:1!important}
+ html[data-view=desktop] main>section[data-page=calc]:nth-of-type(2){grid-column:2!important}
+}
+@media(max-width:859px){
+ html[data-view=desktop] main,html[data-view=mobile] main{grid-template-columns:minmax(0,1fr)!important;max-width:640px!important}
+ html[data-view=desktop] main>section,html[data-view=mobile] main>section{grid-column:1/-1!important}
+}
+
 </style>
 </head>
 <body>
