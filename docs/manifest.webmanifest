@@ -1,0 +1,19 @@
+{
+  "name": "Game Center FIFA",
+  "short_name": "Game Center",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#150826",
+  "theme_color": "#3b1466",
+  "lang": "fa",
+  "dir": "rtl",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

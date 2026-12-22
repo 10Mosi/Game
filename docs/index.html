@@ -1,0 +1,602 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="FIFA">
+<meta name="theme-color" content="#3b1466">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Game Center FIFA</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lalezar&family=Vazirmatn:wght@400;600;800&display=swap" media="print" onload="this.media='all'">
+<style>
+/* theme: neon sunset night (pink, orange, teal on deep purple) */
+:root{--bg:#150826;--card:#231040;--field:#12061f;--fg:#fff6fb;--mute:#d9c4ee;--line:#6b478f;--pink:#ff5fa8;--orange:#ffb25c;--teal:#5ff0e0;--ink:#1c0730;--bad:#ffd36b;color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;min-height:100vh;color:var(--fg);font:16px/1.8 Vazirmatn,Tahoma,"Segoe UI",sans-serif;background:var(--bg) linear-gradient(180deg,#3b1466 0,#7a1f6e 180px,#150826 480px) no-repeat;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+main{max-width:640px;margin:auto;padding:20px 16px 60px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr);align-items:start}
+header,.wide{grid-column:1/-1}
+header{text-align:center;position:relative;padding-top:30px}
+h1,h2{font-family:Lalezar,Vazirmatn,Tahoma,sans-serif;font-weight:400}
+h1{margin:0;font-size:42px;line-height:1.4;color:#fff;text-shadow:0 3px 0 #b81e6c,0 0 24px #ff5fa8}
+header .bar{height:5px;width:220px;margin:6px auto 0;border-radius:3px;background:linear-gradient(90deg,var(--teal),var(--pink),var(--orange))}
+.today{margin:6px 0 0;color:var(--mute);font-size:14px;min-height:1.6em}
+h2{margin:0 0 12px;font-size:25px;color:var(--orange)}
+h3{margin:18px 0 8px;font-size:17px;color:var(--teal)}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;min-width:0;box-shadow:0 8px 24px #0006}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.full{grid-column:1/-1}
+label,.lbl{display:grid;gap:4px;color:var(--mute);font-size:14px;font-weight:600;align-content:start}
+input,select,button{font:inherit;color:var(--fg);background:var(--field);border:1px solid var(--line);border-radius:9px;padding:7px 10px;min-width:0;width:100%}
+option{background:var(--field);color:var(--fg)}
+button{cursor:pointer;width:auto;padding-inline:16px;font-weight:600}
+button:hover{border-color:var(--teal)}
+button:disabled{opacity:.5;cursor:default}
+button.main{width:100%;background:linear-gradient(90deg,#ff6fb0,#ffb25c);border:0;color:var(--ink);font-weight:800}
+button.danger{border-color:#ff8a80;color:#ffb4ad}
+button.danger[data-armed]{background:#ff8a80;color:var(--ink);font-weight:800}
+:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+.chips{display:grid;gap:6px;grid-template-columns:repeat(auto-fill,minmax(58px,1fr))}
+.chips.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.chips.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.chips button{padding:8px 0;width:100%;font-size:17px}
+.chips button[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:var(--ink);font-weight:800}
+.badge{border:2px solid var(--pink);border-radius:9px;padding:5px;text-align:center;color:#fff;font-size:20px;font-weight:800;direction:ltr}
+.timebox{background:#341a5c;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.time{display:grid;direction:ltr;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
+.time input{height:56px;font-size:30px;font-weight:800;text-align:center;letter-spacing:3px;border:2px solid var(--teal);padding:0 8px}
+.time input::placeholder{font-size:16px;letter-spacing:0;font-weight:400;color:var(--mute);opacity:.8}
+.time button{height:56px}
+nav{display:flex;justify-content:center;gap:8px;margin-top:14px}
+nav button[aria-current=page]{background:var(--teal);border-color:var(--teal);color:var(--ink);font-weight:800}
+.ico{display:inline-flex;align-items:center;justify-content:center;width:52px;height:46px;padding:0;color:var(--teal);border:2px solid var(--pink);box-shadow:0 0 12px #ff5fa866}
+.ico svg{width:26px;height:26px}
+.ico:hover{color:var(--orange)}
+.ico[aria-current=page]{color:var(--ink)}
+.gear{position:absolute;top:0;left:0;width:36px;height:36px;border-radius:50%}
+.gear svg{width:20px;height:20px}
+.gear[aria-current=page]{background:var(--teal);border-color:var(--teal);color:var(--ink)}
+.viewbtn{left:44px}
+.viewbtn span{display:inline-flex}
+html[data-view=desktop] .toLaptop,html:not([data-view=desktop]) .toPhone{display:none}
+.resetRow{display:flex;justify-content:center}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:8px 16px}dt{color:var(--mute)}dd{margin:0;text-align:left;font-weight:600}
+.total{border-top:2px dashed var(--line);margin-top:14px;padding-top:12px;text-align:center}
+.total strong{display:block;font-size:36px;font-weight:800;color:var(--teal)}
+.share{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;column-gap:8px;margin-top:10px;border:2px solid var(--pink);border-radius:10px;padding:4px 10px;font-size:14px}
+.share strong{font-size:17px;color:var(--orange)}
+.share span{color:var(--mute);font-size:13px}
+.share span:empty{display:none}
+.err{color:var(--bad);min-height:1.8em;margin:8px 0}
+.note{color:var(--mute);font-size:14px;margin:0 0 10px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;white-space:nowrap}
+th,td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:right}
+th{font-size:14px;color:var(--teal)}
+td input,td select{min-width:84px}
+.stats{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 14px}
+.stats div{flex:1 1 130px;border:2px solid var(--pink);border-radius:12px;padding:8px;text-align:center;color:var(--mute);font-size:14px}
+.stats strong{display:block;font-size:22px;color:var(--teal)}
+.calhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.calhead b{font-size:19px;color:#fff}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;direction:rtl}
+.cal .wd{text-align:center;font-size:13px;color:var(--mute)}
+.cal .wd.fri,.cal .cell.fri b{color:var(--orange)}
+.cal .cell{min-height:58px;padding:3px 2px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:0;border-radius:8px;line-height:1.3}
+.cal .cell b{font-size:16px}
+.cal .cell small{font-size:11px;color:var(--teal);min-height:14px;font-weight:600}
+.cal .cell.has{background:#3b1d63}
+.cal .cell.today{border-color:var(--pink);border-width:2px}
+.cal .cell.sel{background:var(--teal);border-color:var(--teal);color:var(--ink)}
+.cal .cell.sel b,.cal .cell.sel small{color:var(--ink)}
+.cal .empty{min-height:0}
+.bars{display:grid;gap:6px}
+.barrow{display:grid;grid-template-columns:90px minmax(0,1fr) auto;gap:8px;align-items:center;font-size:14px}
+.barrow i{display:block;height:14px;border-radius:7px;background:linear-gradient(90deg,var(--teal),var(--pink));min-width:2px}
+.modal{position:fixed;inset:0;background:#000b;display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
+.dialog{background:var(--card);border:2px solid var(--pink);border-radius:14px;padding:20px;width:min(360px,100%)}
+.dialog input{font-size:24px;text-align:center;letter-spacing:6px}
+.toast{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:var(--teal);color:var(--ink);font-weight:800;border-radius:10px;padding:8px 18px;z-index:60;max-width:calc(100% - 32px);text-align:center;box-shadow:0 6px 20px #000a}
+.toast.bad{background:var(--bad)}
+.warn{border:2px solid var(--bad);color:var(--bad);border-radius:10px;padding:8px 12px;margin:0 0 12px}
+input,select{font-size:16px}
+button{touch-action:manipulation}
+@media(max-width:760px){h1{font-size:34px}}
+@media(min-width:860px){
+html[data-view=desktop] body{font-size:17px}
+html[data-view=desktop] main{max-width:1180px;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px;padding:24px 24px 60px}
+html[data-view=desktop] .timebox{grid-column:auto}
+html[data-view=desktop] .chips button{padding:12px 0;font-size:20px}
+html[data-view=desktop] .total strong{font-size:44px}
+html[data-view=desktop] h1{font-size:54px}
+html[data-view=desktop] .gear{width:42px;height:42px}
+html[data-view=desktop] .viewbtn{left:52px}
+html[data-view=desktop] .cal .cell{min-height:74px}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1 id="title" dir="ltr">Game Center FIFA</h1><div class="bar"></div>
+  <p class="today" id="todayLbl"></p>
+  <nav>
+    <button type="button" data-go="calc">محاسبه</button>
+    <button type="button" class="ico" data-go="book" aria-label="دفتر" title="دفتر و تقویم"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6c-2-1.5-5-2-9-1.5v14c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5v-14c-4-.5-7 0-9 1.5z"/><path d="M12 6v14"/></svg></button>
+    <button type="button" class="ico" data-go="report" aria-label="گزارش" title="گزارش"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20v-6M12 20V5M19 20v-9"/><path d="M3 20h18"/></svg></button>
+  </nav>
+  <button type="button" class="ico gear" data-go="panel" aria-label="پنل مدیریت" title="پنل مدیریت"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg></button>
+  <button type="button" class="ico gear viewbtn" id="viewBtn"><span class="toLaptop"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 20h20"/></svg></span><span class="toPhone"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></span></button>
+</header>
+
+<!-- ============ صندوق ============ -->
+<section data-page="calc">
+  <h2>مشخصات بازی</h2>
+  <div class="fields">
+    <div class="lbl full">شماره سیستم<div class="chips" id="sysBtns"></div></div>
+    <div class="lbl full">کنسول (خودکار)<div class="badge" id="console">—</div></div>
+    <div class="lbl full timebox">ساعت شروع<div class="time"><input id="st" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off" placeholder="مثلاً 1830" aria-label="ساعت شروع (چهار رقم)"><button type="button" data-now="s">الان</button></div></div>
+    <div class="lbl full timebox">ساعت پایان<div class="time"><input id="et" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off" placeholder="مثلاً 1930" aria-label="ساعت پایان (چهار رقم)"><button type="button" data-now="e">الان</button></div></div>
+    <div class="full resetRow"><button type="button" class="ico" id="resetTime" aria-label="ریست ساعت شروع و پایان" title="ریست ساعت‌ها"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.5-5.8"/><path d="M4 3.5v4.2h4.2"/></svg></button></div>
+    <div class="lbl full">تعداد نفرات<div class="chips four" id="playerBtns"></div></div>
+    <div class="full fields" id="itemsBox"></div>
+    <div class="lbl full">روش پرداخت<div class="chips two" id="payBtns"></div></div>
+  </div>
+</section>
+<section data-page="calc">
+  <h2>صورتحساب</h2>
+  <dl id="inv"></dl>
+  <div class="total">مبلغ قابل پرداخت<strong id="oTotal">—</strong></div>
+  <div class="share">دنگ هر نفر<strong id="oShare"></strong><span id="oShareNote"></span></div>
+  <p class="err" id="err" role="alert"></p>
+  <button class="main" id="save" type="button">ثبت در دفتر</button>
+</section>
+
+<!-- ============ دفتر و تقویم ============ -->
+<section class="wide" data-page="book" hidden>
+  <h2>دفتر و تقویم</h2>
+  <div class="calhead"><button type="button" id="calNext">ماه بعد</button><b id="calTitle"></b><button type="button" id="calPrev">ماه قبل</button></div>
+  <p class="note" id="calNote"></p>
+  <div class="cal" id="cal"></div>
+  <h3 id="dayTitle"></h3>
+  <div class="stats" id="dayStats"></div>
+  <div class="scroll"><table><thead><tr><th>ساعت ثبت</th><th>سیستم</th><th>کنسول</th><th>نفرات</th><th>شروع</th><th>پایان</th><th>خوراکی</th><th>پرداخت</th><th>مبلغ (تومان)</th><th></th></tr></thead><tbody id="dayRows"></tbody></table></div>
+</section>
+
+<!-- ============ گزارش ============ -->
+<section class="wide" data-page="report" hidden>
+  <h2>گزارش</h2>
+  <div class="chips" id="rangeBtns" style="grid-template-columns:repeat(auto-fill,minmax(110px,1fr))"></div>
+  <p class="note" id="rangeLbl" style="margin-top:10px"></p>
+  <div class="stats" id="repStats"></div>
+  <div id="repBody"></div>
+  <div class="actions"><button type="button" id="repCsv">خروجی اکسل (CSV) این بازه</button></div>
+</section>
+
+<!-- ============ پنل مدیریت ============ -->
+<section class="wide" data-page="panel" hidden>
+  <h2>پنل مدیریت</h2>
+  <div class="warn" id="pinWarn" hidden>رمز مدیر هنوز همان رمز اولیه (1234) است. از بخش «امنیت» پایین همین صفحه آن را عوض کنید.</div>
+
+  <h3>نرخ کنسول‌ها (تومان برای یک ساعت، مبلغ کل سیستم)</h3>
+  <div class="scroll"><table><thead><tr><th>کنسول</th><th>1 نفره</th><th>2 نفره</th><th>3 نفره</th><th>4 نفره</th><th></th></tr></thead><tbody id="pCon"></tbody></table></div>
+  <div class="actions"><button type="button" id="addCon">افزودن کنسول</button></div>
+
+  <h3>سیستم‌ها</h3>
+  <div class="scroll"><table><thead><tr><th>شماره</th><th>کنسول</th><th></th></tr></thead><tbody id="pSys"></tbody></table></div>
+  <div class="actions"><button type="button" id="addSys">افزودن سیستم</button></div>
+
+  <h3>خوراکی‌ها</h3>
+  <div class="scroll"><table><thead><tr><th>نام</th><th>قیمت (تومان)</th><th></th></tr></thead><tbody id="pItems"></tbody></table></div>
+  <div class="actions"><button type="button" id="addItem">افزودن خوراکی</button></div>
+
+  <h3>تنظیمات عمومی</h3>
+  <div class="fields">
+    <label>عنوان بالای صفحه<input id="gTitle" dir="ltr" maxlength="40"></label>
+    <label>گرد کردن مبلغ به بالا (تومان؛ 0 یعنی بدون گرد کردن)<input id="gRound" inputmode="numeric"></label>
+    <label>حداقل زمان محاسبه (دقیقه)<input id="gMin" inputmode="numeric"></label>
+    <label>ساعت شروع روز کاری (حساب‌های قبل از این ساعت، مال روز قبل حساب می‌شود)<input id="gDay" inputmode="numeric"></label>
+  </div>
+  <div class="actions"><button type="button" class="main" id="saveCfg">ذخیره تغییرات</button></div>
+
+  <h3>امنیت</h3>
+  <p class="note" id="lockState"></p>
+  <div class="fields">
+    <label>رمز جدید (4 تا 12 رقم عدد)<input id="newPin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12"></label>
+  </div>
+  <div class="actions"><button type="button" id="setPin">ثبت رمز جدید</button><button type="button" class="danger" id="noLock">برداشتن قفل</button></div>
+
+  <h3>پشتیبان‌گیری</h3>
+  <p class="note">اطلاعات در حافظه‌ی همین مرورگر (IndexedDB) ذخیره می‌شود. مرتب پشتیبان JSON بگیرید و آن را در جای دیگری نگه دارید.</p>
+  <div class="actions"><button type="button" id="dlDb">دانلود پشتیبان JSON</button><button type="button" id="dlCsv">خروجی اکسل همه‌ی حساب‌ها</button><button type="button" id="logout">خروج از پنل</button></div>
+</section>
+</main>
+
+<div class="modal" id="pinModal" hidden>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="pinH">
+    <h2 id="pinH">رمز مدیر</h2>
+    <input id="pinIn" type="password" inputmode="numeric" autocomplete="off" maxlength="12" aria-label="رمز مدیر">
+    <p class="err" id="pinErr" role="alert"></p>
+    <div class="actions"><button type="button" class="main" id="pinOk" style="flex:1">ورود</button><button type="button" id="pinCancel">انصراف</button></div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const fmt=n=>Number(n).toLocaleString('en-US');
+const money=n=>fmt(n)+' تومان';
+const pad=n=>String(n).padStart(2,'0');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const digitsOf=(v,max=99)=>String(v).replace(/[۰-۹]/g,d=>d.charCodeAt(0)-1776).replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632).replace(/\D/g,'').slice(0,max);
+const num=v=>Number(digitsOf(v,15))||0;
+const roundUp=(x,step)=>step>0?Math.ceil(x/step-1e-9)*step:Math.ceil(x-1e-9);
+
+/* ---------- تقویم شمسی ---------- */
+const div=(a,b)=>~~(a/b),mod=(a,n)=>a-~~(a/n)*n;
+const BRK=[-61,9,38,199,426,686,756,818,1111,1181,1210,1635,2060,2097,2192,2262,2324,2394,2456,3178];
+function jalCal(jy,noLeap){const bl=BRK.length;let gy=jy+621,leapJ=-14,jp=BRK[0],jm,jump,leap,leapG,march,n,i;
+ for(i=1;i<bl;i++){jm=BRK[i];jump=jm-jp;if(jy<jm)break;leapJ+=div(jump,33)*8+div(mod(jump,33),4);jp=jm}
+ n=jy-jp;leapJ+=div(n,33)*8+div(mod(n,33)+3,4);if(mod(jump,33)===4&&jump-n===4)leapJ+=1;
+ leapG=div(gy,4)-div((div(gy,100)+1)*3,4)-150;march=20+leapJ-leapG;if(noLeap)return{gy,march};
+ if(jump-n<6)n=n-jump+div(jump+4,33)*33;leap=mod(mod(n+1,33)-1,4);if(leap===-1)leap=4;return{leap,gy,march}}
+const g2d=(gy,gm,gd)=>{let d=div((gy+div(gm-8,6)+100100)*1461,4)+div(153*mod(gm+9,12)+2,5)+gd-34840408;return d-div(div(gy+100100+div(gm-8,6),100)*3,4)+752};
+const d2g=jdn=>{let j=4*jdn+139361631;j+=div(div(4*jdn+183187720,146097)*3,4)*4-3908;const i=div(mod(j,1461),4)*5+308;const gd=div(mod(i,153),5)+1,gm=mod(div(i,153),12)+1,gy=div(j,1461)-100100+div(8-gm,6);return{gy,gm,gd}};
+const j2d=(jy,jm,jd)=>{const r=jalCal(jy,true);return g2d(r.gy,3,r.march)+(jm-1)*31-div(jm,7)*(jm-7)+jd-1};
+const d2j=jdn=>{const gy=d2g(jdn).gy;let jy=gy-621;const r=jalCal(jy,false),j1=g2d(gy,3,r.march);let k=jdn-j1,jm,jd;
+ if(k>=0){if(k<=185){jm=1+div(k,31);jd=mod(k,31)+1;return{jy,jm,jd}}else k-=186}else{jy-=1;k+=179;if(r.leap===1)k+=1}
+ jm=7+div(k,30);jd=mod(k,30)+1;return{jy,jm,jd}};
+const toJ=(y,m,d)=>d2j(g2d(y,m,d)),toG=(y,m,d)=>d2g(j2d(y,m,d));
+const jLen=(jy,jm)=>jm<=6?31:jm<=11?30:(jalCal(jy).leap===0?30:29);
+const MONTHS=['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
+const WDAYS=['یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه','شنبه'];
+const iso=(y,m,d)=>`${y}-${pad(m)}-${pad(d)}`;
+const isoG=g=>iso(g.gy,g.gm,g.gd);
+const parts=s=>s.split('-').map(Number);
+const addDays=(s,n)=>{const[y,m,d]=parts(s);const t=new Date(y,m-1,d+n);return iso(t.getFullYear(),t.getMonth()+1,t.getDate())};
+function jLabel(s,withWd=true){const[y,m,d]=parts(s);const j=toJ(y,m,d);return(withWd?WDAYS[new Date(y,m-1,d).getDay()]+' ':'')+`${j.jd} ${MONTHS[j.jm-1]} ${j.jy}`}
+
+/* ---------- IndexedDB local API ---------- */
+const DB_NAME='game-center-fifa-pages',DB_VERSION=1;
+let dbPromise;
+function openDB(){if(dbPromise)return dbPromise;dbPromise=new Promise((resolve,reject)=>{const q=indexedDB.open(DB_NAME,DB_VERSION);q.onupgradeneeded=()=>{const d=q.result;if(!d.objectStoreNames.contains('meta'))d.createObjectStore('meta',{keyPath:'key'});if(!d.objectStoreNames.contains('bills'))d.createObjectStore('bills',{keyPath:'id',autoIncrement:true})};q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error)});return dbPromise}
+async function storeReq(store,mode,action){const d=await openDB();return new Promise((resolve,reject)=>{const tx=d.transaction(store,mode),v=action(tx.objectStore(store));tx.oncomplete=()=>resolve(v);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error)})}
+async function metaGet(key){const d=await openDB();return new Promise((resolve,reject)=>{const q=d.transaction('meta').objectStore('meta').get(key);q.onsuccess=()=>resolve(q.result&&q.result.value);q.onerror=()=>reject(q.error)})}
+async function metaPut(key,value){return storeReq('meta','readwrite',os=>os.put({key,value}))}
+async function billsAll(){const d=await openDB();return new Promise((resolve,reject)=>{const q=d.transaction('bills').objectStore('bills').getAll();q.onsuccess=()=>resolve(q.result||[]);q.onerror=()=>reject(q.error)})}
+async function billAdd(v){const d=await openDB();return new Promise((resolve,reject)=>{const q=d.transaction('bills','readwrite').objectStore('bills').add(v);q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error)})}
+async function billDelete(id){return storeReq('bills','readwrite',os=>os.delete(Number(id)))}
+const defaultConfig={title:'Game Center FIFA',round_to:10000,min_minutes:60,day_start_hour:6,lock:false,pin_default:false,
+consoles:[{name:'PS4',p:[60000,80000,100000,120000]},{name:'PS5',p:[200000,220000,240000,260000]}],
+systems:[1,2,3,6,7,8].map(n=>({num:n,console:'PS4'})).concat([{num:4,console:'PS5'},{num:5,console:'PS5'}]).sort((a,b)=>a.num-b.num),
+items:[{id:1,name:'نوشابه',price:50000},{id:2,name:'کیک دوقلو',price:60000},{id:3,name:'دراپ دسته',price:50000}]};
+async function configGet(){let c=await metaGet('config');if(!c){c=JSON.parse(JSON.stringify(defaultConfig));await metaPut('config',c)}return c}
+function localDay(d,h){const x=new Date(d);if(x.getHours()<h)x.setDate(x.getDate()-1);return x.getFullYear()+'-'+pad(x.getMonth()+1)+'-'+pad(x.getDate())}
+async function pinHash(pin){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(pin));return Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('')}
+async function localApi(method,path,body){
+ const u=new URL(path,location.href),p=u.pathname,q=u.searchParams,c=await configGet(),fail=m=>{throw new Error(m)};
+ if(method==='GET'&&p==='/api/config')return {...c,today:localDay(new Date(),c.day_start_hour),pin_default:false};
+ if(method==='POST'&&p==='/api/login'){const h=await metaGet('pin_hash');if(!h||h!==await pinHash(String(body&&body.pin||'')))fail('رمز اشتباه است.');setToken('local-admin');return{token:'local-admin'}}
+ if(method==='POST'&&p==='/api/bills'){
+  const sy=c.systems.find(x=>x.num===body.system);if(!sy)fail('شماره سیستم نامعتبر است.');
+  if(!Number.isInteger(body.players)||body.players<1||body.players>4)fail('تعداد نفرات نامعتبر است.');
+  const co=c.consoles.find(x=>x.name===sy.console),rate=co&&co.p[body.players-1];if(!rate)fail('نرخ این حالت ثبت نشده است.');
+  const parse=t=>{const m=/^(\d{2}):(\d{2})$/.exec(String(t));return m&&+m[1]<24&&+m[2]<60?+m[1]*60 + +m[2]:null};
+  const a=parse(body.start),b=parse(body.end);if(a===null||b===null)fail('ساعت نامعتبر است.');if(a===b)fail('ساعت شروع و پایان یکسان است.');
+  if(['cash','card'].indexOf(body.pay)<0)fail('روش پرداخت نامعتبر است.');
+  let minutes=b-a;if(minutes<0)minutes+=1440;const billed=minutes<60?60:Math.round(minutes/15)*15;
+  const items=[],qty=body.qty||{};let extra=0;
+  for(const it of c.items){const n=Number(qty[it.id]||0);if(!Number.isInteger(n)||n<0||n>99)fail('تعداد اقلام نامعتبر است.');if(n){items.push({name:it.name,qty:n,price:it.price});extra+=n*it.price}}
+  const play=roundUp(billed*rate/60,c.round_to),total=roundUp(play+extra,c.round_to),now=new Date();
+  const created=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate())+'T'+pad(now.getHours())+':'+pad(now.getMinutes())+':'+pad(now.getSeconds());
+  const row={day:localDay(now,c.day_start_hour),created,system:sy.num,console:sy.console,players:body.players,t_start:body.start,t_end:body.end,minutes,billed,rate,play,items,extra,total,pay:body.pay};
+  const id=await billAdd(row);return{id:Number(id),day:row.day,total:total}
+ }
+ const rows=await billsAll();
+ if(method==='GET'&&p==='/api/bills')return rows.filter(x=>x.day===q.get('day')).sort((a,b)=>b.id-a.id);
+ const del=/^\/api\/bills\/(\d+)$/.exec(p);if(method==='DELETE'&&del){await billDelete(del[1]);return{ok:true}}
+ if(method==='GET'&&p==='/api/summary'){const map={};for(const x of rows){if(x.day<q.get('from')||x.day>q.get('to'))continue;const z=map[x.day]||(map[x.day]={day:x.day,count:0,total:0,cash:0,card:0});z.count++;z.total+=x.total;z[x.pay]+=x.total}return Object.values(map).sort((a,b)=>a.day.localeCompare(b.day))}
+ if(method==='GET'&&p==='/api/report'){
+  const a=q.get('from'),b=q.get('to'),list=rows.filter(x=>x.day>=a&&x.day<=b),out={count:list.length,total:0,cash:0,card:0,perSystem:{},perConsole:{},items:{},perDay:{}};
+  const add=(o,k,x)=>{const z=o[k]||(o[k]={count:0,minutes:0,total:0});z.count++;z.minutes+=x.minutes;z.total+=x.total};
+  for(const x of list){out.total+=x.total;out[x.pay]+=x.total;add(out.perSystem,x.system,x);add(out.perConsole,x.console,x);add(out.perDay,x.day,x);for(const it of x.items){const z=out.items[it.name]||(out.items[it.name]={qty:0,amount:0});z.qty+=it.qty;z.amount+=it.qty*it.price}}return out
+ }
+ if(method==='PUT'&&p==='/api/config'){
+  const cs=body.consoles,ss=body.systems,its=body.items,st=body.settings||{};
+  if(!Array.isArray(cs)||!cs.length)fail('حداقل یک کنسول لازم است.');
+  const names=new Set();for(const x of cs){if(!x.name||!x.name.trim()||names.has(x.name.trim()))fail('نام کنسول نامعتبر یا تکراری است.');names.add(x.name.trim());if(!Array.isArray(x.p)||x.p.length!==4||!x.p.every(v=>Number.isInteger(v)&&v>=0&&v<=1e8))fail('نرخ کنسول نامعتبر است.')}
+  if(!Array.isArray(ss)||!ss.length)fail('حداقل یک سیستم لازم است.');const nums=new Set();for(const x of ss){if(!Number.isInteger(x.num)||x.num<1||x.num>99||nums.has(x.num)||!names.has(x.console))fail('شماره یا کنسول سیستم نامعتبر است.');nums.add(x.num)}
+  if(!Array.isArray(its)||its.length>30||its.some(x=>!x.name||!x.name.trim()||!Number.isInteger(x.price)||x.price<0))fail('فهرست اقلام نامعتبر است.');
+  if(!Number.isInteger(st.round_to)||st.round_to<0||!Number.isInteger(st.min_minutes)||st.min_minutes<0||st.min_minutes>600||!Number.isInteger(st.day_start_hour)||st.day_start_hour<0||st.day_start_hour>12||!st.title||!st.title.trim())fail('تنظیمات عمومی نامعتبر است.');
+  const next={...c,title:st.title.trim(),round_to:st.round_to,min_minutes:st.min_minutes,day_start_hour:st.day_start_hour,consoles:cs.map(x=>({name:x.name.trim(),p:x.p})),systems:ss,items:its.map((x,i)=>({id:c.items[i]&&c.items[i].id||i+1,name:x.name.trim(),price:x.price}))};
+  await metaPut('config',next);return {...next,today:localDay(new Date(),next.day_start_hour),pin_default:false}
+ }
+ if(method==='POST'&&p==='/api/pin'){if(body.lock===false){c.lock=false;await metaPut('config',c);return{ok:true}}if(!/^\d{4,12}$/.test(String(body.pin||'')))fail('رمز باید 4 تا 12 رقم باشد.');await metaPut('pin_hash',await pinHash(body.pin));c.lock=true;await metaPut('config',c);return{ok:true}}
+ fail('درخواست ناشناخته است.')
+}
+let token=null;try{token=sessionStorage.getItem('gn_token')}catch{}
+function setToken(t){token=t;try{t?sessionStorage.setItem('gn_token',t):sessionStorage.removeItem('gn_token')}catch{}}
+async function api(method,path,body){return localApi(method,path,body)}
+async function download(path,name){
+ const u=new URL(path,location.href),p=u.pathname,q=u.searchParams;let data,type='text/csv;charset=utf-8';
+ if(p==='/api/backup'){data=JSON.stringify({format:'GameCenterFifaBackup',version:1,exportedAt:new Date().toISOString(),config:await configGet(),bills:await billsAll()},null,2);type='application/json;charset=utf-8';name=name.replace(/\.db$/i,'.json')}
+ else{const a=q.get('from')||'1900-01-01',b=q.get('to')||'2999-12-31',list=(await billsAll()).filter(x=>x.day>=a&&x.day<=b).sort((x,y)=>x.id-y.id);const cell=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';const lines=[['روز','زمان ثبت','سیستم','کنسول','نفرات','شروع','پایان','دقیقه','دقیقه محاسبه‌شده','نرخ ساعتی','هزینه بازی','خوراکی','مبلغ کل','پرداخت'].map(cell).join(',')];for(const x of list){lines.push([x.day,x.created,x.system,x.console,x.players,x.t_start,x.t_end,x.minutes,x.billed,x.rate,x.play,x.items.map(i=>i.name+' x'+i.qty).join(' + '),x.total,x.pay==='card'?'کارتخوان':'نقدی'].map(cell).join(','))}data='\uFEFF'+lines.join('\r\n')}
+ const blob=new Blob([data],{type:type}),a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1200)
+}
+let cfg=null;
+async function loadConfig(){
+  cfg=await api('GET','/api/config');
+  $('title').textContent=cfg.title;document.title=cfg.title;
+  $('todayLbl').textContent=jLabel(cfg.today);
+}
+
+/* ---------- ورود مدیر ---------- */
+function askPin(){
+  return new Promise(res=>{
+    $('pinIn').value='';$('pinErr').textContent='';$('pinModal').hidden=false;$('pinIn').focus();
+    const close=ok=>{$('pinModal').hidden=true;res(ok)};
+    const submit=async()=>{
+      try{const d=await api('POST','/api/login',{pin:$('pinIn').value});setToken(d.token);await loadConfig();close(true)}
+      catch(e){$('pinErr').textContent=e.message;$('pinIn').select()}
+    };
+    $('pinOk').onclick=submit;$('pinCancel').onclick=()=>close(false);
+    $('pinIn').onkeydown=e=>{if(e.key==='Enter')submit();if(e.key==='Escape')close(false)};
+  });
+}
+
+/* ---------- صفحه‌ها ---------- */
+const ADMIN=['book','report','panel'];
+function show(name){
+  document.querySelectorAll('[data-page]').forEach(x=>x.hidden=x.dataset.page!==name);
+  document.querySelectorAll('[data-go]').forEach(x=>x.dataset.go===name?x.setAttribute('aria-current','page'):x.removeAttribute('aria-current'));
+}
+const loaders={book:loadBook,report:loadReport,panel:loadPanel};
+async function go(name){
+  if(ADMIN.includes(name)&&cfg.lock&&!token){if(!await askPin())return}
+  show(name);
+  if(!loaders[name])return;
+  try{await loaders[name]()}
+  catch(e){
+    if(e.auth){setToken(null);show('calc');if(await askPin())return go(name)}
+    else toast(e.message,true);
+  }
+}
+
+/* ---------- صندوق ---------- */
+let sys=null,players=1,pay='cash',bill=null;
+const qty={};
+const time=k=>{const d=digitsOf($(k+'t').value,4);if(d.length!==4)return'';const h=+d.slice(0,2),m=+d.slice(2);return h<24&&m<60?d.slice(0,2)+':'+d.slice(2):''};
+function fmtTime(el){const d=digitsOf(el.value,4);el.value=d.length>2?d.slice(0,2)+':'+d.slice(2):d}
+const toMin=t=>{const[h,m]=t.split(':').map(Number);return h*60+m};
+
+function drawCalc(){
+  if(!cfg.systems.find(s=>s.num===sys))sys=cfg.systems[0]?.num??null;
+  $('sysBtns').innerHTML=cfg.systems.map(s=>`<button type="button" data-sys="${s.num}" aria-pressed="${s.num===sys}">${s.num}</button>`).join('');
+  $('playerBtns').innerHTML=[1,2,3,4].map(n=>`<button type="button" data-pl="${n}" aria-pressed="${n===players}">${n}</button>`).join('');
+  $('payBtns').innerHTML=[['cash','نقدی'],['card','کارتخوان']].map(([k,l])=>`<button type="button" data-pay="${k}" aria-pressed="${k===pay}">${l}</button>`).join('');
+  $('itemsBox').innerHTML=cfg.items.map(i=>`<label>${esc(i.name)} (${fmt(i.price)})<select data-item="${i.id}" aria-label="تعداد ${esc(i.name)}">${Array.from({length:11},(_,n)=>`<option${(qty[i.id]||0)===n?' selected':''}>${n}</option>`).join('')}</select></label>`).join('');
+  updateCalc();
+}
+function updateCalc(){
+  const sy=cfg.systems.find(s=>s.num===sys),con=sy&&cfg.consoles.find(c=>c.name===sy.console);
+  const rate=con?con.p[players-1]:0,s=time('s'),e=time('e');
+  const bad=k=>digitsOf($(k+'t').value,4).length>0&&!time(k);
+  let msg='';
+  if(!sy)msg='در پنل مدیریت حداقل یک سیستم تعریف کنید.';
+  else if(bad('s')||bad('e'))msg='ساعت را چهار رقمی وارد کنید (مثلاً 0930 یا 1830). ساعت تا 23 و دقیقه تا 59.';
+  else if(!s||!e)msg='ساعت شروع و پایان را وارد کنید.';
+  else if(s===e)msg='ساعت شروع و پایان یکسان است.';
+  else if(!rate)msg='برای این حالت نرخی ثبت نشده است.';
+  $('err').textContent=msg;$('save').disabled=!!msg;
+  $('console').textContent=sy?sy.console:'—';
+  const lines=[];let extra=0;
+  for(const i of cfg.items){const n=qty[i.id]||0;if(n>0){extra+=n*i.price;lines.push([`${esc(i.name)} × ${n}`,money(n*i.price)])}}
+  let r=null;
+  if(!msg){
+    let minutes=toMin(e)-toMin(s);if(minutes<0)minutes+=1440;
+    const billed=minutes<60?60:Math.round(minutes/15)*15;
+    const play=roundUp(billed*rate/60,cfg.round_to);
+    r={minutes,billed,play,total:roundUp(play+extra,cfg.round_to)};
+  }
+  const rows=[['سیستم',sy?`${sy.num} (${esc(sy.console)}) - ${players} نفره`:'—'],
+    ['مدت بازی',r?`${Math.floor(r.minutes/60)} ساعت و ${r.minutes%60} دقیقه`+(r.billed>r.minutes?` (حساب: ${r.billed} دقیقه)`:''):'—'],
+    ['نرخ هر ساعت',rate?money(rate):'—'],['هزینه بازی',r?money(r.play):'—'],...lines];
+  $('inv').innerHTML=rows.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('');
+  $('oTotal').textContent=r?money(r.total):'—';
+  $('oShare').textContent=r?(r.total/players).toLocaleString('en-US',{maximumFractionDigits:2})+' تومان':'—';
+  $('oShareNote').textContent=r?`${players} نفر`:'';
+  bill=r&&{system:sys,players,start:s,end:e,qty:{...qty},pay,total:r.total};
+}
+function resetTimes(){$('st').value='';$('et').value=''}
+
+/* ---------- دفتر و تقویم ---------- */
+let cal=null,selDay=null,monthData={};
+async function loadBook(){
+  if(!cal){const[y,m,d]=parts(cfg.today);const j=toJ(y,m,d);cal={jy:j.jy,jm:j.jm};selDay=cfg.today}
+  const len=jLen(cal.jy,cal.jm);
+  const from=isoG(toG(cal.jy,cal.jm,1)),to=isoG(toG(cal.jy,cal.jm,len));
+  const rows=await api('GET',`/api/summary?from=${from}&to=${to}`);
+  monthData={};rows.forEach(r=>monthData[r.day]=r);
+  const first=new Date(...parts(from).map((v,i)=>i===1?v-1:v)).getDay();
+  const offset=(first+1)%7; // شنبه = ستون اول
+  let h=WDAYS.slice(-1).concat(WDAYS.slice(0,-1)).map((w,i)=>`<div class="wd${i===6?' fri':''}">${w.slice(0,1)}</div>`).join('');
+  h+='<div class="empty"></div>'.repeat(offset);
+  for(let d=1;d<=len;d++){
+    const s=iso(...Object.values(toG(cal.jy,cal.jm,d))),r=monthData[s];
+    const cls=['cell'];if(r)cls.push('has');if(s===cfg.today)cls.push('today');if(s===selDay)cls.push('sel');if((offset+d-1)%7===6)cls.push('fri');
+    h+=`<button type="button" class="${cls.join(' ')}" data-day="${s}" aria-label="${jLabel(s)}"><b>${d}</b><small>${r?fmt(Math.round(r.total/1000)):''}</small></button>`;
+  }
+  $('cal').innerHTML=h;
+  $('calTitle').textContent=`${MONTHS[cal.jm-1]} ${cal.jy}`;
+  const tot=rows.reduce((a,r)=>a+r.total,0),cnt=rows.reduce((a,r)=>a+r.count,0);
+  $('calNote').textContent=`مبلغ هر روز به هزار تومان است. جمع این ماه: ${money(tot)} از ${fmt(cnt)} حساب`;
+  if(!(selDay>=from&&selDay<=to))selDay=(cfg.today>=from&&cfg.today<=to)?cfg.today:from;
+  document.querySelectorAll('.cal .cell').forEach(c=>c.classList.toggle('sel',c.dataset.day===selDay));
+  await loadDay();
+}
+async function loadDay(){
+  const rows=await api('GET','/api/bills?day='+selDay);
+  $('dayTitle').textContent=jLabel(selDay);
+  const tot=rows.reduce((a,r)=>a+r.total,0),cash=rows.filter(r=>r.pay==='cash').reduce((a,r)=>a+r.total,0);
+  $('dayStats').innerHTML=`<div>جمع دریافتی<strong>${fmt(tot)}</strong></div><div>تعداد حساب<strong>${rows.length}</strong></div><div>نقدی<strong>${fmt(cash)}</strong></div><div>کارتخوان<strong>${fmt(tot-cash)}</strong></div>`;
+  $('dayRows').innerHTML=rows.map(r=>`<tr><td>${r.created.slice(11,16)}</td><td>${r.system}</td><td>${esc(r.console)}</td><td>${r.players}</td><td>${r.t_start}</td><td>${r.t_end}</td><td>${r.items.map(i=>esc(i.name)+' × '+i.qty).join('، ')||'—'}</td><td>${r.pay==='card'?'کارتخوان':'نقدی'}</td><td>${fmt(r.total)}</td><td><button type="button" class="danger" data-del="${r.id}">حذف</button></td></tr>`).join('')||'<tr><td colspan="10">برای این روز حسابی ثبت نشده است.</td></tr>';
+}
+
+/* ---------- گزارش ---------- */
+let range='today';
+function rangeOf(k){
+  const t=cfg.today,[y,m,d]=parts(t),j=toJ(y,m,d);
+  const mFrom=(jy,jm)=>isoG(toG(jy,jm,1)),mTo=(jy,jm)=>isoG(toG(jy,jm,jLen(jy,jm)));
+  const pm=j.jm===1?{jy:j.jy-1,jm:12}:{jy:j.jy,jm:j.jm-1};
+  return{today:[t,t],yesterday:[addDays(t,-1),addDays(t,-1)],last7:[addDays(t,-6),t],last30:[addDays(t,-29),t],month:[mFrom(j.jy,j.jm),mTo(j.jy,j.jm)],prev:[mFrom(pm.jy,pm.jm),mTo(pm.jy,pm.jm)],all:['1900-01-01','2999-12-31']}[k];
+}
+const RANGES=[['today','امروز'],['yesterday','دیروز'],['last7','7 روز اخیر'],['last30','30 روز اخیر'],['month','این ماه'],['prev','ماه قبل'],['all','همه']];
+async function loadReport(){
+  $('rangeBtns').innerHTML=RANGES.map(([k,l])=>`<button type="button" data-range="${k}" aria-pressed="${k===range}">${l}</button>`).join('');
+  const[from,to]=rangeOf(range);
+  $('rangeLbl').textContent=range==='all'?'همه‌ی حساب‌های ثبت‌شده':`از ${jLabel(from,false)} تا ${jLabel(to,false)}`;
+  const r=await api('GET',`/api/report?from=${from}&to=${to}`);
+  $('repStats').innerHTML=`<div>جمع دریافتی<strong>${fmt(r.total)}</strong></div><div>تعداد حساب<strong>${fmt(r.count)}</strong></div><div>میانگین هر حساب<strong>${fmt(r.count?Math.round(r.total/r.count):0)}</strong></div><div>نقدی<strong>${fmt(r.cash)}</strong></div><div>کارتخوان<strong>${fmt(r.card)}</strong></div>`;
+  const hm=m=>`${Math.floor(m/60)}:${pad(m%60)}`;
+  const table=(title,head,rows)=>rows.length?`<h3>${title}</h3><div class="scroll"><table><thead><tr>${head.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:'';
+  const days=Object.entries(r.perDay).sort();
+  const max=Math.max(1,...days.map(([,v])=>v.total));
+  let h='';
+  if(days.length>1)h+=`<h3>دریافتی هر روز</h3><div class="bars">${days.slice(-62).map(([d,v])=>`<div class="barrow"><span>${jLabel(d,false).replace(/ \d{4}$/,'')}</span><i style="width:${Math.max(1,v.total/max*100)}%"></i><b>${fmt(v.total)}</b></div>`).join('')}</div>`;
+  h+=table('به تفکیک سیستم',['سیستم','تعداد','مدت کل (ساعت:دقیقه)','جمع (تومان)'],Object.entries(r.perSystem).sort((a,b)=>a[0]-b[0]).map(([k,v])=>[k,v.count,hm(v.minutes),fmt(v.total)]));
+  h+=table('به تفکیک کنسول',['کنسول','تعداد','مدت کل (ساعت:دقیقه)','جمع (تومان)'],Object.entries(r.perConsole).map(([k,v])=>[esc(k),v.count,hm(v.minutes),fmt(v.total)]));
+  h+=table('خوراکی‌های فروخته‌شده',['خوراکی','تعداد','مبلغ (تومان)'],Object.entries(r.items).map(([k,v])=>[esc(k),v.qty,fmt(v.amount)]));
+  $('repBody').innerHTML=h||'<p class="note">در این بازه حسابی ثبت نشده است.</p>';
+}
+
+/* ---------- پنل مدیریت ---------- */
+let draft=null;
+function loadPanel(){
+  draft=JSON.parse(JSON.stringify(cfg));
+  $('pinWarn').hidden=!cfg.pin_default;
+  $('gTitle').value=draft.title;$('gRound').value=draft.round_to;$('gMin').value=draft.min_minutes;$('gDay').value=draft.day_start_hour;
+  $('newPin').value='';
+  drawPanel();drawLock();
+}
+function drawLock(){
+  $('lockState').textContent=cfg.lock?'قفل فعال است: بخش‌های دفتر، گزارش و پنل رمز می‌خواهند. صندوق (محاسبه و ثبت) بدون رمز کار می‌کند.':'قفل غیرفعال است و هر کسی به دفتر، گزارش و پنل دسترسی دارد. با ثبت رمز جدید دوباره فعال می‌شود.';
+  $('noLock').hidden=!cfg.lock;
+}
+function drawPanel(){
+  $('pCon').innerHTML=draft.consoles.map((c,i)=>`<tr><td><input data-k="cname" data-i="${i}" value="${esc(c.name)}" dir="ltr" maxlength="20" aria-label="نام کنسول"></td>${c.p.map((v,j)=>`<td><input data-k="cp" data-i="${i}" data-j="${j}" value="${v}" inputmode="numeric" aria-label="نرخ ${j+1} نفره"></td>`).join('')}<td><button type="button" class="danger" data-act="delCon" data-i="${i}">حذف</button></td></tr>`).join('');
+  drawSys();
+  $('pItems').innerHTML=draft.items.map((it,i)=>`<tr><td><input data-k="iname" data-i="${i}" value="${esc(it.name)}" maxlength="30" aria-label="نام خوراکی"></td><td><input data-k="iprice" data-i="${i}" value="${it.price}" inputmode="numeric" aria-label="قیمت"></td><td><button type="button" class="danger" data-act="delItem" data-i="${i}">حذف</button></td></tr>`).join('');
+}
+function drawSys(){
+  $('pSys').innerHTML=draft.systems.map((s,i)=>`<tr><td><input data-k="snum" data-i="${i}" value="${s.num}" inputmode="numeric" aria-label="شماره سیستم"></td><td><select data-k="scon" data-i="${i}" aria-label="کنسول سیستم">${draft.consoles.map(c=>`<option${c.name===s.console?' selected':''}>${esc(c.name)}</option>`).join('')}</select></td><td><button type="button" class="danger" data-act="delSys" data-i="${i}">حذف</button></td></tr>`).join('');
+}
+function panelInput(t){
+  const k=t.dataset.k,i=+t.dataset.i;
+  if(!k)return;
+  if(['cp','snum','iprice'].includes(k)){const d=digitsOf(t.value,9);if(t.value!==d)t.value=d}
+  if(k==='cname'){const old=draft.consoles[i].name;draft.consoles[i].name=t.value;draft.systems.forEach(s=>{if(s.console===old)s.console=t.value});drawSys()}
+  if(k==='cp')draft.consoles[i].p[+t.dataset.j]=num(t.value);
+  if(k==='snum')draft.systems[i].num=num(t.value);
+  if(k==='scon')draft.systems[i].console=t.value;
+  if(k==='iname')draft.items[i].name=t.value;
+  if(k==='iprice')draft.items[i].price=num(t.value);
+}
+async function saveConfig(){
+  draft.title=$('gTitle').value;draft.round_to=num($('gRound').value);draft.min_minutes=num($('gMin').value);draft.day_start_hour=num($('gDay').value);
+  draft.systems.sort((a,b)=>a.num-b.num);
+  try{
+    const out=await api('PUT','/api/config',{consoles:draft.consoles.map(c=>({name:c.name,p:c.p})),systems:draft.systems,items:draft.items.map(i=>({name:i.name,price:i.price})),settings:{title:draft.title,round_to:draft.round_to,min_minutes:draft.min_minutes,day_start_hour:draft.day_start_hour}});
+    cfg=out;$('title').textContent=cfg.title;document.title=cfg.title;
+    cfg.today=(await api('GET','/api/config')).today;
+    loadPanel();drawCalc();toast('تغییرات ذخیره شد.');
+  }catch(e){if(e.auth){setToken(null);go('panel')}else toast(e.message,true)}
+}
+
+/* ---------- رویدادها ---------- */
+document.addEventListener('input',e=>{
+  const t=e.target;
+  if(t.id==='st'||t.id==='et'){
+    fmtTime(t);
+    if(t.id==='st'&&e.type==='input'&&time('s')){$('et').focus();$('et').select()}
+    updateCalc();return;
+  }
+  if(t.dataset.item){qty[t.dataset.item]=+t.value;updateCalc();return}
+  if(t.closest('[data-page=panel]'))panelInput(t);
+});
+document.addEventListener('change',e=>{
+  const t=e.target;
+  if(t.dataset.item){qty[t.dataset.item]=+t.value;updateCalc()}
+  else if(t.closest('[data-page=panel]'))panelInput(t);
+});
+let armT;
+document.addEventListener('click',async e=>{
+  const t=e.target.closest('button');if(!t)return;const d=t.dataset;
+  if(d.go)return go(d.go);
+  if(d.sys){sys=+d.sys;drawCalc();return}
+  if(d.pl){players=+d.pl;drawCalc();return}
+  if(d.pay){pay=d.pay;drawCalc();return}
+  if(d.now){$(d.now+'t').value=new Date().toTimeString().slice(0,5);updateCalc();return}
+  if(t.id==='resetTime'){resetTimes();updateCalc();return}
+  if(t.id==='save'&&bill){
+    t.disabled=true;
+    try{
+      const r=await api('POST','/api/bills',bill);
+      toast(`ثبت شد: ${money(r.total)}`);
+      resetTimes();Object.keys(qty).forEach(k=>qty[k]=0);drawCalc();
+    }catch(err){toast(err.message,true);updateCalc()}
+    return;
+  }
+  if(t.id==='viewBtn'){setView(document.documentElement.dataset.view==='desktop'?'mobile':'desktop',true);return}
+  // دفتر
+  if(d.day){selDay=d.day;document.querySelectorAll('.cal .cell').forEach(c=>c.classList.toggle('sel',c.dataset.day===selDay));try{await loadDay()}catch(err){toast(err.message,true)}return}
+  if(t.id==='calPrev'||t.id==='calNext'){
+    const s=t.id==='calNext'?1:-1;let m=cal.jm+s,y=cal.jy;if(m>12){m=1;y++}if(m<1){m=12;y--}
+    cal={jy:y,jm:m};selDay=null;try{await loadBook()}catch(err){toast(err.message,true)}return}
+  if(d.del){
+    if(!t.dataset.armed){t.dataset.armed='1';t.textContent='تأیید حذف';clearTimeout(armT);armT=setTimeout(()=>{delete t.dataset.armed;t.textContent='حذف'},4000);return}
+    try{await api('DELETE','/api/bills/'+d.del);toast('حذف شد.');await loadBook()}catch(err){err.auth?go('book'):toast(err.message,true)}
+    return;
+  }
+  // گزارش
+  if(d.range){range=d.range;try{await loadReport()}catch(err){toast(err.message,true)}return}
+  if(t.id==='repCsv'){const[f,to]=rangeOf(range);try{await download(`/api/export?from=${f}&to=${to}`,`report-${f}.csv`)}catch(err){err.auth?go('report'):toast(err.message,true)}return}
+  // پنل
+  if(t.id==='addCon'){draft.consoles.push({name:'کنسول جدید',p:[0,0,0,0]});drawPanel();return}
+  if(t.id==='addSys'){draft.systems.push({num:Math.max(0,...draft.systems.map(s=>s.num))+1,console:draft.consoles[0].name});drawSys();return}
+  if(t.id==='addItem'){draft.items.push({name:'خوراکی جدید',price:0});drawPanel();return}
+  if(d.act==='delCon'){const c=draft.consoles[+d.i];if(draft.systems.some(s=>s.console===c.name)){toast('اول سیستم‌هایی که این کنسول را دارند عوض یا حذف کنید.',true);return}draft.consoles.splice(+d.i,1);drawPanel();return}
+  if(d.act==='delSys'){draft.systems.splice(+d.i,1);drawSys();return}
+  if(d.act==='delItem'){draft.items.splice(+d.i,1);drawPanel();return}
+  if(t.id==='saveCfg'){await saveConfig();return}
+  if(t.id==='setPin'){
+    try{await api('POST','/api/pin',{pin:$('newPin').value});$('newPin').value='';await loadConfig();loadPanel();toast('رمز جدید ثبت شد.')}
+    catch(err){err.auth?go('panel'):toast(err.message,true)}return}
+  if(t.id==='noLock'){
+    try{await api('POST','/api/pin',{lock:false});await loadConfig();loadPanel();toast('قفل برداشته شد.')}
+    catch(err){err.auth?go('panel'):toast(err.message,true)}return}
+  if(t.id==='dlDb'){try{await download('/api/backup','gamenet-'+cfg.today+'.json')}catch(err){toast(err.message,true)}return}
+  if(t.id==='dlCsv'){try{await download('/api/export','gamenet-all.csv')}catch(err){toast(err.message,true)}return}
+  if(t.id==='logout'){setToken(null);cal=null;show('calc');toast('از پنل خارج شدید.')}
+});
+
+function setView(v,save){
+  document.documentElement.dataset.view=v;
+  const b=$('viewBtn'),t=v==='desktop'?'نسخه موبایل':'نسخه لپ‌تاپ';
+  b.title=t;b.setAttribute('aria-label',t);
+  if(save)try{localStorage.setItem('gn_view',v)}catch{}
+}
+let v0=null;try{v0=localStorage.getItem('gn_view')}catch{}
+setView(v0==='desktop'||v0==='mobile'?v0:(innerWidth>=900?'desktop':'mobile'));
+
+(async()=>{
+  try{await loadConfig();drawCalc();show('calc')}
+  catch(e){document.querySelector('main').insertAdjacentHTML('beforeend','<section class="wide"><div class="warn">مرورگر از IndexedDB پشتیبانی نمی‌کند یا دسترسی ذخیره‌سازی مسدود شده است.</div></section>')}
+})();
+</script>
+</body>
+</html>
