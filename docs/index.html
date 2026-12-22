@@ -425,7 +425,7 @@ async function refreshSupaSession(){
 }
 async function supaRequest(path,options={},retry=true){
  const headers={apikey:SUPA_KEY,'Content-Type':'application/json',...(options.headers||{})};
- headers.Authorization='Bearer '+(token||SUPA_KEY);
+ headers.Authorization=options.headers?.Authorization||('Bearer '+(token||SUPA_KEY));
  const r=await fetch(SUPA_URL+path,{...options,headers});
  const raw=await r.text();let data=null;try{data=raw?JSON.parse(raw):null}catch{data=raw}
  if(r.status===401&&retry&&supaRefreshToken&&await refreshSupaSession())return supaRequest(path,options,false);
@@ -498,7 +498,7 @@ async function cloudApi(method,path,body){
  if(method==='POST'&&p==='/api/setup-admin'){
   const username=String(body?.username||'').trim().toLowerCase(),password=String(body?.password||'');
   if(!/^[a-zA-Z0-9_.-]{3,32}$/.test(username)||password.length<6||password.length>24)throw new Error('نام کاربری باید ۳ تا ۳۲ نویسه انگلیسی و رمز عبور ۶ تا ۲۴ نویسه باشد.');
-  const signup=await supaRequest('/auth/v1/signup',{method:'POST',body:JSON.stringify({email:authEmail(username),password})});
+  const signup=await supaRequest('/auth/v1/signup',{method:'POST',headers:{Authorization:'Bearer '+SUPA_KEY},body:JSON.stringify({email:authEmail(username),password})});
   if(!signup?.access_token||!signup?.user?.id)throw new Error('حساب ساخته شد، اما نشست ورود دریافت نشد. تأیید ایمیل را در Supabase خاموش نگه دارید و دوباره تلاش کنید.');
   const old=token;token=signup.access_token;
   try{await supaRpc('bootstrap_admin',{p_username:username});}
@@ -513,7 +513,7 @@ async function cloudApi(method,path,body){
   const d=await supaRequest('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:authEmail(username),password})});
   setToken(d.access_token,d.refresh_token);
   const u=await activeUser();if(!u){setToken(null);throw new Error('این حساب در فهرست کارکنان فعال نیست.')}
-  await migrateLocalData();
+  if(u.admin)await migrateLocalData();
   return{token};
  }
  if(method==='GET'&&p==='/api/config')return await cloudConfig();
@@ -881,7 +881,7 @@ document.addEventListener('click',async e=>{
   if(t.id==='createUser'){try{const permissions=[...document.querySelectorAll('[data-newperm]:checked')].map(x=>x.dataset.newperm);await api('POST','/api/users',{username:$('userName').value,password:$('userPass').value,permissions});$('userName').value='';$('userPass').value='';await drawUsers();toast('کاربر ساخته شد.')}catch(err){toast(err.message,true)}return}
   if(d.userToggle){try{await api('PATCH','/api/users/'+d.userToggle,{active:d.active!=='true'});await drawUsers();toast('وضعیت کاربر تغییر کرد.')}catch(err){toast(err.message,true)}return}
   if(d.userPermissions){const users=await getUsers(),u=users.find(x=>x.id===d.userPermissions);if(!u)return;const current=u.permissions.join(',');const value=prompt('کلیدهای دسترسی را با ویرگول جدا کنید:\n'+PERMS.map(x=>x[0]+' = '+x[1]).join('\n'),current);if(value===null)return;try{await api('PATCH','/api/users/'+u.id,{permissions:value.split(',').map(x=>x.trim()).filter(Boolean)});await drawUsers();toast('دسترسی‌ها به‌روزرسانی شد.')}catch(err){toast(err.message,true)}return}
-  if(d.userDelete){if(!confirm('این کاربر حذف شود؟'))return;try{await api('DELETE','/api/users/'+d.userDelete);await drawUsers();toast('کاربر حذف شد.')}catch(err){toast(err.message,true)}return}
+  if(d.userDelete){if(!confirm('این کاربر حذف شود؟'))return;try{await api('DELETE','/api/users/'+d.userDelete);await drawUsers();toast('دسترسی کاربر غیرفعال شد.')}catch(err){toast(err.message,true)}return}
   if(t.id==='setPin'){
     try{await api('POST','/api/pin',{pin:$('newPin').value});$('newPin').value='';await loadConfig();loadPanel();toast('رمز جدید ثبت شد.')}
     catch(err){err.auth?go('panel'):toast(err.message,true)}return}
