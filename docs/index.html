@@ -241,7 +241,7 @@ html.auth-locked main{visibility:hidden!important;pointer-events:none!important}
   <p class="save-status" id="saveStatus" role="status" aria-live="polite" data-state="idle">هنوز تغییری ذخیره نشده است.</p>
 
   <h3>مدیریت کاربران</h3>
-  <p class="note">حساب‌ها و مجوزهای هر کاربر؛ داده‌ها فقط در همین مرورگر ذخیره می‌شوند.</p>
+  <p class="note">حساب‌ها و مجوزهای کارکنان در فضای ابری ذخیره می‌شوند و بین دستگاه‌ها همگام هستند.</p>
   <div class="fields"><label>نام کاربری<input id="userName" maxlength="32" autocomplete="off"></label><label>رمز عبور<input id="userPass" type="password" minlength="4" maxlength="24" autocomplete="new-password"></label></div>
   <div id="permissionChoices" class="fields"></div>
   <div class="actions"><button type="button" class="main" id="createUser">ساخت کاربر</button></div>
@@ -254,7 +254,7 @@ html.auth-locked main{visibility:hidden!important;pointer-events:none!important}
   <div class="actions"><button type="button" id="setPin">ثبت رمز جدید</button><button type="button" class="danger" id="noLock">برداشتن قفل</button></div>
 
   <h3>پشتیبان‌گیری</h3>
-  <p class="note">اطلاعات در حافظه‌ی همین مرورگر (IndexedDB) ذخیره می‌شود. مرتب پشتیبان JSON بگیرید و آن را در جای دیگری نگه دارید.</p>
+  <p class="note">اطلاعات اصلی در فضای ابری ذخیره می‌شود. برای اطمینان، مرتب از همه‌ی حساب‌ها و تنظیمات پشتیبان JSON بگیرید.</p>
   <div class="actions"><button type="button" id="dlDb">دانلود پشتیبان JSON</button><button type="button" id="dlCsv">خروجی اکسل همه‌ی حساب‌ها</button><button type="button" id="logout">خروج از پنل</button></div>
 </section>
 </main>
@@ -521,7 +521,7 @@ async function cloudApi(method,path,body){
  if(method==='POST'&&p==='/api/users'){
   await requirePerm('users');
   const username=String(body?.username||'').trim().toLowerCase(),password=String(body?.password||'');
-  if(!/^[a-zA-Z0-9_.-]{3,32}$/.test(username)||password.length<4||password.length>24)throw new Error('نام کاربری باید ۳ تا ۳۲ نویسه و رمز عبور ۶ تا ۲۴ نویسه باشد.');
+  if(!/^[a-zA-Z0-9_.-]{3,32}$/.test(username)||password.length<4||password.length>24)throw new Error('نام کاربری باید ۳ تا ۳۲ نویسه و رمز عبور ۴ تا ۲۴ نویسه باشد.');
   const existing=await supaRequest('/rest/v1/staff_profiles?select=id&username=eq.'+encodeURIComponent(username)+'&limit=1');
   if(existing?.length)throw new Error('این نام کاربری قبلاً ثبت شده است.');
   const signup=await supaRequest('/auth/v1/signup',{method:'POST',headers:{Authorization:'Bearer '+SUPA_KEY},body:JSON.stringify({email:authEmail(username),password})});
