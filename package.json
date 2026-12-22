@@ -1,0 +1,23 @@
+{
+  "name": "gamenet-app",
+  "version": "1.0.0",
+  "description": "Game Center FIFA — local management app for PlayStation game nets (SQLite, no npm deps)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node --no-warnings server.js",
+    "dev": "node --no-warnings server.js"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "keywords": [
+    "game-center",
+    "gamenet",
+    "playstation",
+    "ps4",
+    "ps5",
+    "sqlite"
+  ],
+  "license": "UNLICENSED",
+  "private": true
+}
