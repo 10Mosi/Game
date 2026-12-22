@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fa" dir="rtl">
+<html lang="fa" dir="rtl" class="auth-locked">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -135,6 +135,23 @@ button.main{background:linear-gradient(110deg,#9864f5,#6944dc);color:#fff;border
 .timebox{background:#111a33;border:1px solid #2d3a5e;border-radius:16px}
 .stats>div{background:#111a31;border:1px solid #303d60;border-radius:16px}
 
+
+/* Staff-only login gate and site credit */
+html.auth-locked main{visibility:hidden!important;pointer-events:none!important}
+.auth-modal{z-index:1000;background:radial-gradient(ellipse at 50% 25%,#24164a 0%,#0b1020 58%,#050711 100%);backdrop-filter:blur(12px);padding:22px}
+.auth-dialog{width:min(410px,100%);padding:30px 24px 24px;border:1px solid #55428a;border-radius:24px;background:linear-gradient(155deg,#192341 0%,#10172b 72%,#15112b 100%);box-shadow:0 24px 90px #000b;text-align:center}
+.auth-mark{width:58px;height:58px;margin:0 auto 10px;display:grid;place-items:center;border-radius:19px;background:linear-gradient(135deg,#a17aff,#6040c8);color:#fff;font-size:23px;font-weight:900;letter-spacing:-1px;box-shadow:0 8px 26px #8158e955}
+.auth-kicker{margin:0;color:#a994ef;font-size:11px;font-weight:800;letter-spacing:3px;direction:ltr}
+.auth-dialog h2{margin:3px 0 0;color:#fff;font-size:27px}
+.auth-access{margin:2px 0 18px;color:#aeb9d3;font-size:13px}
+.auth-hint{margin:0 0 18px!important;color:#9daaca!important;font-size:12px}
+.auth-dialog label{text-align:right;margin-top:12px;color:#c5cce0}
+.auth-dialog input{height:48px;border-radius:12px;background:#0a1022;border-color:#354267;font-size:18px;text-align:right;letter-spacing:normal;padding:10px 13px}
+.auth-dialog .actions{margin-top:20px}
+.auth-dialog button.main{min-height:48px;font-size:16px;letter-spacing:.2px}
+.auth-dialog .err{color:#ff91a8;min-height:1.5em;margin:8px 0 0}
+.site-credit{position:fixed;right:12px;bottom:7px;z-index:20;direction:ltr;pointer-events:none;color:#b8bfd1;opacity:.34;font:10px/1.2 Arial,sans-serif;letter-spacing:.25px;text-shadow:0 1px 3px #000;user-select:none}
+@media(max-width:480px){.auth-dialog{padding:26px 19px 21px}.auth-mark{width:54px;height:54px}}
 </style>
 </head>
 <body>
@@ -241,10 +258,15 @@ button.main{background:linear-gradient(110deg,#9864f5,#6944dc);color:#fff;border
   <div class="actions"><button type="button" id="dlDb">دانلود پشتیبان JSON</button><button type="button" id="dlCsv">خروجی اکسل همه‌ی حساب‌ها</button><button type="button" id="logout">خروج از پنل</button></div>
 </section>
 </main>
+<div class="site-credit" aria-label="Created by DMosi">Create By @DMosi</div>
 
-<div class="modal" id="authModal" hidden>
-  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="authTitle">
-    <h2 id="authTitle">ورود به Game Center</h2><p class="note" id="authHint"></p>
+<div class="modal auth-modal" id="authModal" hidden>
+  <div class="dialog auth-dialog" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+    <div class="auth-mark" aria-hidden="true">GC</div>
+    <p class="auth-kicker">GAME CENTER</p>
+    <h2 id="authTitle">ورود کارکنان</h2>
+    <p class="auth-access">دسترسی برای کارکنان</p>
+    <p class="note auth-hint" id="authHint"></p>
     <label>نام کاربری<input id="authUser" autocomplete="off" autocapitalize="none"></label>
     <label>رمز عبور<input id="authPass" type="password" minlength="4" maxlength="24" autocomplete="new-password"></label>
     <p class="err" id="authErr" role="alert"></p>
@@ -402,14 +424,16 @@ async function loadConfig(){
 
 /* ---------- ورود کاربر ---------- */
 async function loginPrompt(){
+ document.documentElement.classList.add('auth-locked');
  const state=await api('GET','/api/auth-state'),setup=!state.hasUsers;
- $('authTitle').textContent=setup?'ساخت مدیر اصلی':'ورود به Game Center';
+ $('authTitle').textContent=setup?'ساخت مدیر اصلی':'ورود کارکنان';
+ $('authSubmit').textContent=setup?'ایجاد مدیر و ورود':'Log In';
  $('authHint').textContent=setup?'حساب مدیر اصلی را بسازید؛ رمز عبور باید ۴ تا ۲۴ نویسه باشد. عددیِ تنها هم قابل قبول است.':'نام کاربری و رمز عبور را دستی وارد کنید؛ رمز ۴ تا ۲۴ نویسه است.';
  $('authUser').value='';$('authPass').value='';$('authErr').textContent='';$('authModal').hidden=false;
  return new Promise(resolve=>{
   let busy=false;
   const submit=async()=>{if(busy)return;busy=true;$('authSubmit').disabled=true;
-   try{const d=await api('POST',setup?'/api/setup-admin':'/api/login',{username:$('authUser').value,password:$('authPass').value});setToken(d.token);$('authModal').hidden=true;await loadConfig();drawCalc();resolve(true)}
+   try{const d=await api('POST',setup?'/api/setup-admin':'/api/login',{username:$('authUser').value,password:$('authPass').value});setToken(d.token);await loadConfig();drawCalc();$('authModal').hidden=true;document.documentElement.classList.remove('auth-locked');resolve(true)}
    catch(e){$('authErr').textContent=e.message}
    finally{busy=false;$('authSubmit').disabled=false}
   };
@@ -432,7 +456,7 @@ async function go(name){
   if(!loaders[name])return;
   try{await loaders[name]()}
   catch(e){
-    if(e.auth){setToken(null);show('calc');if(await askPin())return go(name)}
+    if(e.auth){document.documentElement.classList.add('auth-locked');setToken(null);show('calc');if(await askPin())return go(name)}
     else toast(e.message,true);
   }
 }
@@ -683,7 +707,7 @@ document.addEventListener('click',async e=>{
     catch(err){err.auth?go('panel'):toast(err.message,true)}return}
   if(t.id==='dlDb'){try{await requirePerm('export');await download('/api/backup','gamenet-'+cfg.today+'.json')}catch(err){toast(err.message,true)}return}
   if(t.id==='dlCsv'){try{await requirePerm('export');await download('/api/export','gamenet-all.csv')}catch(err){toast(err.message,true)}return}
-  if(t.id==='logout'||t.id==='logoutUser'){setToken(null);currentUser=null;cal=null;show('calc');await loginPrompt()}
+  if(t.id==='logout'||t.id==='logoutUser'){document.documentElement.classList.add('auth-locked');setToken(null);currentUser=null;cal=null;show('calc');await loginPrompt()}
 });
 
 function setView(v,save){
@@ -696,7 +720,7 @@ let v0=null;try{v0=localStorage.getItem('gn_view')}catch{}
 setView(v0==='desktop'||v0==='mobile'?v0:(innerWidth>=900?'desktop':'mobile'));
 
 (async()=>{
-  try{await loadConfig();drawCalc();show('calc');if(!token||!await activeUser()){setToken(null);await loginPrompt()}else{await loadConfig();drawCalc()}if(!await hasPerm('calc')){let next=null;for(const n of ['book','report','panel']){if(n==='panel'?(await hasPerm('settings')||await hasPerm('users')):await hasPerm(PAGE_PERM[n])){next=n;break}}if(next)await go(next);else{document.querySelectorAll('[data-page]').forEach(x=>x.hidden=true);toast('برای هیچ بخشی دسترسی ندارید.',true)}}}
+  try{await loadConfig();drawCalc();show('calc');if(!token||!await activeUser()){setToken(null);await loginPrompt()}else{await loadConfig();drawCalc();document.documentElement.classList.remove('auth-locked')}if(!await hasPerm('calc')){let next=null;for(const n of ['book','report','panel']){if(n==='panel'?(await hasPerm('settings')||await hasPerm('users')):await hasPerm(PAGE_PERM[n])){next=n;break}}if(next)await go(next);else{document.querySelectorAll('[data-page]').forEach(x=>x.hidden=true);toast('برای هیچ بخشی دسترسی ندارید.',true)}}}
   catch(e){document.querySelector('main').insertAdjacentHTML('beforeend','<section class="wide"><div class="warn">مرورگر از IndexedDB پشتیبانی نمی‌کند یا دسترسی ذخیره‌سازی مسدود شده است.</div></section>')}
 })();
 </script>
