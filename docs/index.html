@@ -320,6 +320,7 @@ async function localApi(method,path,body){
  fail('درخواست ناشناخته است.')
 }
 let token=null;try{token=sessionStorage.getItem('gn_token')}catch{}
+function setToken(t){token=t;try{t?sessionStorage.setItem('gn_token',t):sessionStorage.removeItem('gn_token')}catch{}}
 async function api(method,path,body){return localApi(method,path,body)}
 async function download(path,name){
  const u=new URL(path,location.href),p=u.pathname,q=u.searchParams;let data,type='text/csv;charset=utf-8';
