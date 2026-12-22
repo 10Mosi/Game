@@ -221,7 +221,13 @@ button.main{background:linear-gradient(110deg,#9864f5,#6944dc);color:#fff;border
   <div class="actions"><button type="button" class="main" id="saveCfg">ذخیره تغییرات</button></div>
   <p class="save-status" id="saveStatus" role="status" aria-live="polite" data-state="idle">هنوز تغییری ذخیره نشده است.</p>
 
-  <h3>امنیت</h3>
+  <h3>مدیریت کاربران</h3>
+  <p class="note">حساب‌ها و مجوزهای هر کاربر؛ داده‌ها فقط در همین مرورگر ذخیره می‌شوند.</p>
+  <div class="fields"><label>نام کاربری<input id="userName" maxlength="32" autocomplete="off"></label><label>رمز عبور<input id="userPass" type="password" maxlength="128" autocomplete="new-password"></label></div>
+  <div id="permissionChoices" class="fields"></div>
+  <div class="actions"><button type="button" class="main" id="createUser">ساخت کاربر</button></div>
+  <div class="scroll"><table><thead><tr><th>کاربر</th><th>دسترسی‌ها</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody id="usersRows"></tbody></table></div>
+  <h3>امنیت مدیر</h3>
   <p class="note" id="lockState"></p>
   <div class="fields">
     <label>رمز جدید (4 تا 12 رقم عدد)<input id="newPin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12"></label>
@@ -234,12 +240,13 @@ button.main{background:linear-gradient(110deg,#9864f5,#6944dc);color:#fff;border
 </section>
 </main>
 
-<div class="modal" id="pinModal" hidden>
-  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="pinH">
-    <h2 id="pinH">رمز مدیر</h2>
-    <input id="pinIn" type="password" inputmode="numeric" autocomplete="off" maxlength="12" aria-label="رمز مدیر">
-    <p class="err" id="pinErr" role="alert"></p>
-    <div class="actions"><button type="button" class="main" id="pinOk" style="flex:1">ورود</button><button type="button" id="pinCancel">انصراف</button></div>
+<div class="modal" id="authModal" hidden>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+    <h2 id="authTitle">ورود به Game Center</h2><p class="note" id="authHint"></p>
+    <label>نام کاربری<input id="authUser" autocomplete="off" autocapitalize="none"></label>
+    <label>رمز عبور<input id="authPass" type="password" autocomplete="new-password"></label>
+    <p class="err" id="authErr" role="alert"></p>
+    <div class="actions"><button type="button" class="main" id="authSubmit" style="flex:1">ورود</button></div>
   </div>
 </div>
 <div class="toast" id="toast" role="status" hidden></div>
@@ -302,8 +309,34 @@ async function pinHash(pin){const b=await crypto.subtle.digest('SHA-256',new Tex
 async function localApi(method,path,body){
  const u=new URL(path,location.href),p=u.pathname,q=u.searchParams,c=await configGet(),fail=m=>{throw new Error(m)};
  if(method==='GET'&&p==='/api/config')return {...c,today:localDay(new Date(),c.day_start_hour),pin_default:false};
- if(method==='POST'&&p==='/api/login'){const h=await metaGet('pin_hash');if(!h||h!==await pinHash(String(body&&body.pin||'')))fail('رمز اشتباه است.');setToken('local-admin');return{token:'local-admin'}}
- if(method==='POST'&&p==='/api/bills'){
+ if(method==='GET'&&p==='/api/auth-state')return{hasUsers:(await getUsers()).length>0};
+ if(method==='POST'&&p==='/api/login'){
+  const users=await getUsers(),name=String(body?.username||'').trim().toLowerCase(),pass=String(body?.password||''),u=users.find(x=>x.username.toLowerCase()===name&&x.active!==false);
+  if(!u||u.passwordHash!==await userHash(pass))fail('نام کاربری یا رمز عبور اشتباه است.');
+  setToken(u.id);currentUser={...u,token:u.id};return{token:u.id};
+ }
+ if(method==='POST'&&p==='/api/setup-admin'){
+  if((await getUsers()).length)fail('مدیر اولیه قبلاً ساخته شده است.');
+  const username=String(body?.username||'').trim(),password=String(body?.password||'');
+  if(!/^[a-zA-Z0-9_.-]{3,32}$/.test(username)||password.length<8)fail('نام کاربری حداقل ۳ نویسه انگلیسی و رمز حداقل ۸ نویسه باشد.');
+  const u={id:crypto.randomUUID(),username,passwordHash:await userHash(password),admin:true,active:true,permissions:fullPerms()};await setUsers([u]);setToken(u.id);currentUser={...u,token:u.id};return{token:u.id};
+ }
+ if(method==='GET'&&p==='/api/users'){await requirePerm('users');return(await getUsers()).map(({passwordHash,...u})=>u)}
+ if(method==='POST'&&p==='/api/users'){
+  await requirePerm('users');const users=await getUsers(),username=String(body.username||'').trim(),password=String(body.password||'');
+  if(!/^[a-zA-Z0-9_.-]{3,32}$/.test(username)||password.length<8)fail('نام کاربری حداقل ۳ نویسه انگلیسی و رمز حداقل ۸ نویسه باشد.');
+  if(users.some(x=>x.username.toLowerCase()===username.toLowerCase()))fail('این نام کاربری قبلاً ثبت شده است.');
+  users.push({id:crypto.randomUUID(),username,passwordHash:await userHash(password),admin:false,active:true,permissions:Array.isArray(body.permissions)?body.permissions.filter(x=>PERMS.some(p=>p[0]===x)):[]});await setUsers(users);return{ok:true};
+ }
+ if(method==='PATCH'&&p.startsWith('/api/users/')){
+  await requirePerm('users');const u=(await getUsers()).find(x=>x.id===p.split('/').pop());if(!u||u.admin)fail('کاربر قابل ویرایش نیست.');
+  if(Array.isArray(body.permissions))u.permissions=body.permissions.filter(x=>PERMS.some(p=>p[0]===x));
+  if(typeof body.active==='boolean')u.active=body.active;
+  if(body.password){if(String(body.password).length<8)fail('رمز حداقل ۸ نویسه باشد.');u.passwordHash=await userHash(String(body.password))}
+  const users=await getUsers();await setUsers(users);return{ok:true};
+ }
+ if(method==='DELETE'&&p.startsWith('/api/users/')){await requirePerm('users');const id=p.split('/').pop();await setUsers((await getUsers()).filter(x=>x.id!==id||x.admin));return{ok:true}}
+ if(method==='POST'&&p==='/api/bills'){await requirePerm('save');
   const sy=c.systems.find(x=>x.num===body.system);if(!sy)fail('شماره سیستم نامعتبر است.');
   if(!Number.isInteger(body.players)||body.players<1||body.players>4)fail('تعداد نفرات نامعتبر است.');
   const co=c.consoles.find(x=>x.name===sy.console),rate=co&&co.p[body.players-1];if(!rate)fail('نرخ این حالت ثبت نشده است.');
@@ -319,15 +352,15 @@ async function localApi(method,path,body){
   const id=await billAdd(row);return{id:Number(id),day:row.day,total:total}
  }
  const rows=await billsAll();
- if(method==='GET'&&p==='/api/bills')return rows.filter(x=>x.day===q.get('day')).sort((a,b)=>b.id-a.id);
- const del=/^\/api\/bills\/(\d+)$/.exec(p);if(method==='DELETE'&&del){await billDelete(del[1]);return{ok:true}}
- if(method==='GET'&&p==='/api/summary'){const map={};for(const x of rows){if(x.day<q.get('from')||x.day>q.get('to'))continue;const z=map[x.day]||(map[x.day]={day:x.day,count:0,total:0,cash:0,card:0});z.count++;z.total+=x.total;z[x.pay]+=x.total}return Object.values(map).sort((a,b)=>a.day.localeCompare(b.day))}
- if(method==='GET'&&p==='/api/report'){
+ if(method==='GET'&&p==='/api/bills'){await requirePerm('book');return rows.filter(x=>x.day===q.get('day')).sort((a,b)=>b.id-a.id)}
+ const del=/^\/api\/bills\/(\d+)$/.exec(p);if(method==='DELETE'&&del){await requirePerm('delete');await billDelete(del[1]);return{ok:true}}
+ if(method==='GET'&&p==='/api/summary'){await requirePerm('book');const map={};for(const x of rows){if(x.day<q.get('from')||x.day>q.get('to'))continue;const z=map[x.day]||(map[x.day]={day:x.day,count:0,total:0,cash:0,card:0});z.count++;z.total+=x.total;z[x.pay]+=x.total}return Object.values(map).sort((a,b)=>a.day.localeCompare(b.day))}
+ if(method==='GET'&&p==='/api/report'){await requirePerm('report');
   const a=q.get('from'),b=q.get('to'),list=rows.filter(x=>x.day>=a&&x.day<=b),out={count:list.length,total:0,cash:0,card:0,perSystem:{},perConsole:{},items:{},perDay:{}};
   const add=(o,k,x)=>{const z=o[k]||(o[k]={count:0,minutes:0,total:0});z.count++;z.minutes+=x.minutes;z.total+=x.total};
   for(const x of list){out.total+=x.total;out[x.pay]+=x.total;add(out.perSystem,x.system,x);add(out.perConsole,x.console,x);add(out.perDay,x.day,x);for(const it of x.items){const z=out.items[it.name]||(out.items[it.name]={qty:0,amount:0});z.qty+=it.qty;z.amount+=it.qty*it.price}}return out
  }
- if(method==='PUT'&&p==='/api/config'){
+ if(method==='PUT'&&p==='/api/config'){await requirePerm('settings');
   const cs=body.consoles,ss=body.systems,its=body.items,st=body.settings||{};
   if(!Array.isArray(cs)||!cs.length)fail('حداقل یک کنسول لازم است.');
   const names=new Set();for(const x of cs){if(!x.name||!x.name.trim()||names.has(x.name.trim()))fail('نام کنسول نامعتبر یا تکراری است.');names.add(x.name.trim());if(!Array.isArray(x.p)||x.p.length!==4||!x.p.every(v=>Number.isInteger(v)&&v>=0&&v<=1e8))fail('نرخ کنسول نامعتبر است.')}
@@ -337,11 +370,20 @@ async function localApi(method,path,body){
   const next={...c,title:st.title.trim(),round_to:st.round_to,min_minutes:st.min_minutes,day_start_hour:st.day_start_hour,consoles:cs.map(x=>({name:x.name.trim(),p:x.p})),systems:ss,items:its.map((x,i)=>({id:c.items[i]&&c.items[i].id||i+1,name:x.name.trim(),price:x.price}))};
   await metaPut('config',next);return {...next,today:localDay(new Date(),next.day_start_hour),pin_default:false}
  }
- if(method==='POST'&&p==='/api/pin'){if(body.lock===false){c.lock=false;await metaPut('config',c);return{ok:true}}if(!/^\d{4,12}$/.test(String(body.pin||'')))fail('رمز باید 4 تا 12 رقم باشد.');await metaPut('pin_hash',await pinHash(body.pin));c.lock=true;await metaPut('config',c);return{ok:true}}
+ if(method==='POST'&&p==='/api/pin'){await requirePerm('settings');if(body.lock===false){c.lock=false;await metaPut('config',c);return{ok:true}}if(!/^\d{4,12}$/.test(String(body.pin||'')))fail('رمز باید 4 تا 12 رقم باشد.');await metaPut('pin_hash',await pinHash(body.pin));c.lock=true;await metaPut('config',c);return{ok:true}}
  fail('درخواست ناشناخته است.')
 }
-let token=null;try{token=sessionStorage.getItem('gn_token')}catch{}
-function setToken(t){token=t;try{t?sessionStorage.setItem('gn_token',t):sessionStorage.removeItem('gn_token')}catch{}}
+let token=null,currentUser=null;try{token=sessionStorage.getItem('gn_token')}catch{}
+function setToken(t){token=t;currentUser=null;try{t?sessionStorage.setItem('gn_token',t):sessionStorage.removeItem('gn_token')}catch{}}
+const PERMS=[['calc','محاسبه'],['save','ثبت حساب'],['book','دفتر و مشاهده حساب‌ها'],['delete','حذف حساب'],['report','گزارش'],['export','خروجی و پشتیبان'],['settings','تنظیمات و تعرفه‌ها'],['users','مدیریت کاربران']];
+const fullPerms=()=>PERMS.map(x=>x[0]);
+const userHash=s=>pinHash('GameCenterUser|'+s);
+async function getUsers(){return await metaGet('users')||[]}
+async function setUsers(v){await metaPut('users',v)}
+async function activeUser(){if(!token)return null;if(currentUser&&currentUser.token===token)return currentUser;const u=(await getUsers()).find(x=>x.id===token&&x.active!==false);if(u){currentUser={...u,token};return currentUser}return null}
+async function hasPerm(p){const u=await activeUser();return !!u&&(u.admin||u.permissions.includes(p))}
+async function requirePerm(p){if(!await hasPerm(p))throw Error('برای این قابلیت دسترسی ندارید.')}
+
 async function api(method,path,body){return localApi(method,path,body)}
 async function download(path,name){
  const u=new URL(path,location.href),p=u.pathname,q=u.searchParams;let data,type='text/csv;charset=utf-8';
@@ -356,29 +398,34 @@ async function loadConfig(){
   $('todayLbl').textContent=jLabel(cfg.today);
 }
 
-/* ---------- ورود مدیر ---------- */
-function askPin(){
-  return new Promise(res=>{
-    $('pinIn').value='';$('pinErr').textContent='';$('pinModal').hidden=false;$('pinIn').focus();
-    const close=ok=>{$('pinModal').hidden=true;res(ok)};
-    const submit=async()=>{
-      try{const d=await api('POST','/api/login',{pin:$('pinIn').value});setToken(d.token);await loadConfig();close(true)}
-      catch(e){$('pinErr').textContent=e.message;$('pinIn').select()}
-    };
-    $('pinOk').onclick=submit;$('pinCancel').onclick=()=>close(false);
-    $('pinIn').onkeydown=e=>{if(e.key==='Enter')submit();if(e.key==='Escape')close(false)};
-  });
+/* ---------- ورود کاربر ---------- */
+async function loginPrompt(){
+ const state=await api('GET','/api/auth-state'),setup=!state.hasUsers;
+ $('authTitle').textContent=setup?'ساخت مدیر اصلی':'ورود به Game Center';
+ $('authHint').textContent=setup?'حساب مدیر اصلی را بسازید؛ رمز عبور حداقل ۸ نویسه باشد.':'نام کاربری و رمز عبور را دستی وارد کنید.';
+ $('authUser').value='';$('authPass').value='';$('authErr').textContent='';$('authModal').hidden=false;
+ return new Promise(resolve=>{
+  let busy=false;
+  const submit=async()=>{if(busy)return;busy=true;$('authSubmit').disabled=true;
+   try{const d=await api('POST',setup?'/api/setup-admin':'/api/login',{username:$('authUser').value,password:$('authPass').value});setToken(d.token);$('authModal').hidden=true;await loadConfig();drawCalc();resolve(true)}
+   catch(e){$('authErr').textContent=e.message}
+   finally{busy=false;$('authSubmit').disabled=false}
+  };
+  $('authSubmit').onclick=submit;$('authPass').onkeydown=e=>{if(e.key==='Enter')submit()};
+ });
 }
 
 /* ---------- صفحه‌ها ---------- */
 const ADMIN=['book','report','panel'];
+const PAGE_PERM={calc:'calc',book:'book',report:'report',panel:'settings'};
 function show(name){
   document.querySelectorAll('[data-page]').forEach(x=>x.hidden=x.dataset.page!==name);
   document.querySelectorAll('[data-go]').forEach(x=>x.dataset.go===name?x.setAttribute('aria-current','page'):x.removeAttribute('aria-current'));
 }
 const loaders={book:loadBook,report:loadReport,panel:loadPanel};
 async function go(name){
-  if(ADMIN.includes(name)&&cfg.lock&&!token){if(!await askPin())return}
+  if(!token&&!await loginPrompt())return;
+  const perm=PAGE_PERM[name];if(perm&&!await hasPerm(perm)){toast('برای این بخش دسترسی ندارید.',true);return}
   show(name);
   if(!loaders[name])return;
   try{await loaders[name]()}
@@ -513,7 +560,12 @@ function loadPanel(){
   $('pinWarn').hidden=!cfg.pin_default;
   $('gTitle').value=draft.title;$('gRound').value=draft.round_to;$('gMin').value=draft.min_minutes;$('gDay').value=draft.day_start_hour;
   $('newPin').value='';
-  drawPanel();drawLock();
+  drawPanel();drawLock();drawUsers();
+}
+async function drawUsers(){
+ $('permissionChoices').innerHTML=PERMS.map(([k,l])=>'<label><span><input type="checkbox" data-newperm="'+k+'" checked> '+l+'</span></label>').join('');
+ const users=await api('GET','/api/users');
+ $('usersRows').innerHTML=users.map(u=>'<tr><td>'+esc(u.username)+(u.admin?' (مدیر)':'')+'</td><td>'+(u.admin?'همه':u.permissions.map(k=>PERMS.find(p=>p[0]===k)?.[1]||k).join('، ')||'بدون دسترسی')+'</td><td>'+(u.active?'فعال':'غیرفعال')+'</td><td>'+(u.admin?'—':'<button type="button" data-user-toggle="'+u.id+'" data-active="'+u.active+'">'+(u.active?'غیرفعال‌کردن':'فعال‌کردن')+'</button> <button type="button" class="danger" data-user-delete="'+u.id+'">حذف</button>')+'</td></tr>').join('');
 }
 function drawLock(){
   $('lockState').textContent=cfg.lock?'قفل فعال است: بخش‌های دفتر، گزارش و پنل رمز می‌خواهند. صندوق (محاسبه و ثبت) بدون رمز کار می‌کند.':'قفل غیرفعال است و هر کسی به دفتر، گزارش و پنل دسترسی دارد. با ثبت رمز جدید دوباره فعال می‌شود.';
@@ -585,7 +637,7 @@ document.addEventListener('click',async e=>{
   if(d.pay){pay=d.pay;drawCalc();return}
   if(d.now){$(d.now+'t').value=new Date().toTimeString().slice(0,5);fmtTime($(d.now+'t'));updateCalc();return}
   if(t.id==='resetTime'){resetTimes();updateCalc();return}
-  if(t.id==='save'&&bill){
+  if(t.id==='save'&&bill){if(!await hasPerm('save')){toast('اجازه ثبت حساب ندارید.',true);return}
     t.disabled=true;
     try{
       const r=await api('POST','/api/bills',bill);
@@ -600,14 +652,14 @@ document.addEventListener('click',async e=>{
   if(t.id==='calPrev'||t.id==='calNext'){
     const s=t.id==='calNext'?1:-1;let m=cal.jm+s,y=cal.jy;if(m>12){m=1;y++}if(m<1){m=12;y--}
     cal={jy:y,jm:m};selDay=null;try{await loadBook()}catch(err){toast(err.message,true)}return}
-  if(d.del){
+  if(d.del){if(!await hasPerm('delete')){toast('اجازه حذف حساب ندارید.',true);return}
     if(!t.dataset.armed){t.dataset.armed='1';t.textContent='تأیید حذف';clearTimeout(armT);armT=setTimeout(()=>{delete t.dataset.armed;t.textContent='حذف'},4000);return}
     try{await api('DELETE','/api/bills/'+d.del);toast('حذف شد.');await loadBook()}catch(err){err.auth?go('book'):toast(err.message,true)}
     return;
   }
   // گزارش
   if(d.range){range=d.range;try{await loadReport()}catch(err){toast(err.message,true)}return}
-  if(t.id==='repCsv'){const[f,to]=rangeOf(range);try{await download(`/api/export?from=${f}&to=${to}`,`report-${f}.csv`)}catch(err){err.auth?go('report'):toast(err.message,true)}return}
+  if(t.id==='repCsv'){const[f,to]=rangeOf(range);try{await requirePerm('export');await download(`/api/export?from=${f}&to=${to}`,`report-${f}.csv`)}catch(err){err.auth?go('report'):toast(err.message,true)}return}
   // پنل
   if(t.id==='addCon'){draft.consoles.push({name:'کنسول جدید',p:[0,0,0,0]});drawPanel();return}
   if(t.id==='addSys'){draft.systems.push({num:Math.max(0,...draft.systems.map(s=>s.num))+1,console:draft.consoles[0].name});drawSys();return}
@@ -616,15 +668,18 @@ document.addEventListener('click',async e=>{
   if(d.act==='delSys'){draft.systems.splice(+d.i,1);drawSys();return}
   if(d.act==='delItem'){draft.items.splice(+d.i,1);drawPanel();return}
   if(t.id==='saveCfg'){await saveConfig();return}
+  if(t.id==='createUser'){try{const permissions=[...document.querySelectorAll('[data-newperm]:checked')].map(x=>x.dataset.newperm);await api('POST','/api/users',{username:$('userName').value,password:$('userPass').value,permissions});$('userName').value='';$('userPass').value='';await drawUsers();toast('کاربر ساخته شد.')}catch(err){toast(err.message,true)}return}
+  if(d.userToggle){try{await api('PATCH','/api/users/'+d.userToggle,{active:d.active!=='true'});await drawUsers();toast('وضعیت کاربر تغییر کرد.')}catch(err){toast(err.message,true)}return}
+  if(d.userDelete){if(!confirm('این کاربر حذف شود؟'))return;try{await api('DELETE','/api/users/'+d.userDelete);await drawUsers();toast('کاربر حذف شد.')}catch(err){toast(err.message,true)}return}
   if(t.id==='setPin'){
     try{await api('POST','/api/pin',{pin:$('newPin').value});$('newPin').value='';await loadConfig();loadPanel();toast('رمز جدید ثبت شد.')}
     catch(err){err.auth?go('panel'):toast(err.message,true)}return}
   if(t.id==='noLock'){
     try{await api('POST','/api/pin',{lock:false});await loadConfig();loadPanel();toast('قفل برداشته شد.')}
     catch(err){err.auth?go('panel'):toast(err.message,true)}return}
-  if(t.id==='dlDb'){try{await download('/api/backup','gamenet-'+cfg.today+'.json')}catch(err){toast(err.message,true)}return}
-  if(t.id==='dlCsv'){try{await download('/api/export','gamenet-all.csv')}catch(err){toast(err.message,true)}return}
-  if(t.id==='logout'){setToken(null);cal=null;show('calc');toast('از پنل خارج شدید.')}
+  if(t.id==='dlDb'){try{await requirePerm('export');await download('/api/backup','gamenet-'+cfg.today+'.json')}catch(err){toast(err.message,true)}return}
+  if(t.id==='dlCsv'){try{await requirePerm('export');await download('/api/export','gamenet-all.csv')}catch(err){toast(err.message,true)}return}
+  if(t.id==='logout'){setToken(null);currentUser=null;cal=null;show('calc');await loginPrompt()}
 });
 
 function setView(v,save){
@@ -637,7 +692,7 @@ let v0=null;try{v0=localStorage.getItem('gn_view')}catch{}
 setView(v0==='desktop'||v0==='mobile'?v0:(innerWidth>=900?'desktop':'mobile'));
 
 (async()=>{
-  try{await loadConfig();drawCalc();show('calc')}
+  try{await loadConfig();drawCalc();show('calc');if(!token||!await activeUser()){setToken(null);await loginPrompt()}else{await loadConfig();drawCalc()}}
   catch(e){document.querySelector('main').insertAdjacentHTML('beforeend','<section class="wide"><div class="warn">مرورگر از IndexedDB پشتیبانی نمی‌کند یا دسترسی ذخیره‌سازی مسدود شده است.</div></section>')}
 })();
 </script>
