@@ -152,7 +152,7 @@ html.auth-locked main,html.auth-locked .site-credit,html.auth-locked #toast{disp
 .auth-dialog input{height:48px;border-radius:12px;background:#0a1022;border-color:#354267;font-size:18px;text-align:right;letter-spacing:normal;padding:10px 13px}
 .auth-dialog .actions{margin-top:20px}
 .auth-dialog button.main{min-height:48px;font-size:16px;letter-spacing:.2px}
-.auth-dialog .err{color:#ff91a8;min-height:1.5em;margin:8px 0 0}
+.auth-dialog .err{color:#ff91a8;min-height:1.5em;margin:8px 0 0}.user-password-dialog h2{margin:0 0 8px;color:var(--orange)}.user-password-dialog label{margin-top:10px}.user-password-dialog input{font-size:16px;text-align:right;letter-spacing:normal}.user-password-dialog .err{min-height:1.5em;margin:6px 0}
 .site-credit{position:fixed;left:50%;right:auto;bottom:7px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:4px;direction:ltr;color:#b8bfd1;opacity:.38;font:10px/1.2 Arial,sans-serif;letter-spacing:.2px;text-shadow:0 1px 3px #000;user-select:none;white-space:nowrap}.site-credit a{display:inline-flex;align-items:center;gap:4px;color:inherit;text-decoration:none}.site-credit svg{width:11px;height:11px;opacity:.9;flex:none}
 @media(max-width:480px){.auth-dialog{padding:26px 19px 21px}.auth-mark{width:54px;height:54px}}
 </style>
@@ -245,7 +245,7 @@ html.auth-locked main,html.auth-locked .site-credit,html.auth-locked #toast{disp
 
   <h3>مدیریت کاربران</h3>
   <p class="note">حساب‌ها و مجوزهای کارکنان در فضای ابری ذخیره می‌شوند و بین دستگاه‌ها همگام هستند.</p>
-  <div class="fields"><label>نام کاربری<input id="userName" maxlength="32" autocomplete="off"></label><label>رمز عبور<input id="userPass" type="password" minlength="4" maxlength="24" autocomplete="new-password"></label></div>
+  <div class="fields"><label>نام کاربری<input id="userName" maxlength="32" autocomplete="off"></label><label>رمز عبور<input id="userPass" type="password" minlength="6" maxlength="24" autocomplete="new-password"></label></div>
   <div id="permissionChoices" class="fields"></div>
   <div class="actions"><button type="button" class="main" id="createUser">ساخت کاربر</button></div>
   <div class="scroll"><table><thead><tr><th>کاربر</th><th>دسترسی‌ها</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody id="usersRows"></tbody></table></div>
@@ -263,6 +263,7 @@ html.auth-locked main,html.auth-locked .site-credit,html.auth-locked #toast{disp
 </main>
 <div class="site-credit"><a href="https://t.me/DMosi" target="_blank" rel="noopener noreferrer" aria-label="Telegram: @DMosi"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.7 4.4 18.5 20c-.2 1.1-.9 1.4-1.8.9l-5-3.7-2.4 2.3c-.3.3-.5.5-1 .5l.4-5.1 9.3-8.4c.4-.4-.1-.6-.6-.2L6 13.5l-4.9-1.6c-1.1-.3-1.1-1.1.2-1.6L20.4 3c.9-.3 1.7.2 1.3 1.4Z"/></svg><span>Create By @DMosi</span></a></div>
 
+<div class="modal" id="userPasswordModal" hidden><div class="dialog user-password-dialog" role="dialog" aria-modal="true" aria-labelledby="userPasswordTitle"><h2 id="userPasswordTitle">تغییر رمز کاربر</h2><p class="note">رمز قبلی قابل نمایش نیست. رمز جدید باید بین ۶ تا ۲۴ نویسه باشد.</p><label>رمز جدید<input id="userPasswordInput" type="password" minlength="6" maxlength="24" autocomplete="new-password"></label><label>تکرار رمز جدید<input id="userPasswordConfirm" type="password" minlength="6" maxlength="24" autocomplete="new-password"></label><p class="err" id="userPasswordErr" role="alert"></p><div class="actions"><button type="button" id="userPasswordCancel">انصراف</button><button type="button" class="main" id="userPasswordSave">ثبت رمز جدید</button></div></div></div>
 <div class="login-page auth-modal" id="authModal" hidden>
   <div class="dialog auth-dialog" role="dialog" aria-modal="true" aria-labelledby="authTitle">
     <div class="auth-mark" aria-hidden="true">GC</div>
@@ -353,6 +354,11 @@ async function localApi(method,path,body){
   if(!/^[a-zA-Z0-9_.-]{3,32}$/.test(username)||password.length<4||password.length>24)fail('نام کاربری حداقل ۳ نویسه انگلیسی و رمز باید ۴ تا ۲۴ نویسه باشد.');
   if(users.some(x=>x.username.toLowerCase()===username.toLowerCase()))fail('این نام کاربری قبلاً ثبت شده است.');
   users.push({id:crypto.randomUUID(),username,passwordHash:await userHash(password),admin:false,active:true,permissions:Array.isArray(body.permissions)?body.permissions.filter(x=>PERMS.some(p=>p[0]===x)):[]});await setUsers(users);return{ok:true};
+ }
+ if(method==='PATCH'&&/^\/api\/users\/[^/]+\/password$/.test(p)){
+  await requirePerm('users');const id=p.split('/')[3],password=String(body?.password||'');
+  if(password.length<6||password.length>24)throw new Error('رمز جدید باید بین ۶ تا ۲۴ نویسه باشد.');
+  await manageStaffUser('set_password',id,password);return{ok:true};
  }
  if(method==='PATCH'&&p.startsWith('/api/users/')){
   await requirePerm('users');const users=await getUsers(),u=users.find(x=>x.id===p.split('/').pop());if(!u||u.admin)fail('کاربر قابل ویرایش نیست.');
@@ -492,6 +498,7 @@ async function cloudBills(){
  const rows=await supaRequest('/rest/v1/bills?select=id,data&order=id.asc');
  return (rows||[]).map(x=>({...x.data,id:Number(x.id)}));
 }
+async function manageStaffUser(action,userId,password){return await supaRequest("/functions/v1/manage-staff-user",{method:"POST",body:JSON.stringify({action,userId,password})})}
 async function cloudApi(method,path,body){
  const u=new URL(path,location.href),p=u.pathname,q=u.searchParams;
  if(method==='GET'&&p==='/api/auth-state'){
@@ -525,7 +532,7 @@ async function cloudApi(method,path,body){
  if(method==='POST'&&p==='/api/users'){
   await requirePerm('users');
   const username=String(body?.username||'').trim().toLowerCase(),password=String(body?.password||'');
-  if(!/^[a-zA-Z0-9_.-]{3,32}$/.test(username)||password.length<4||password.length>24)throw new Error('نام کاربری باید ۳ تا ۳۲ نویسه و رمز عبور ۴ تا ۲۴ نویسه باشد.');
+  if(!/^[a-zA-Z0-9_.-]{3,32}$/.test(username)||password.length<6||password.length>24)throw new Error('نام کاربری باید ۳ تا ۳۲ نویسه و رمز عبور ۶ تا ۲۴ نویسه باشد.');
   const existing=await supaRequest('/rest/v1/staff_profiles?select=id&username=eq.'+encodeURIComponent(username)+'&limit=1');
   if(existing?.length)throw new Error('این نام کاربری قبلاً ثبت شده است.');
   const signup=await supaRequest('/auth/v1/signup',{method:'POST',headers:{Authorization:'Bearer '+SUPA_KEY},body:JSON.stringify({email:authEmail(username),password})});
@@ -545,7 +552,7 @@ async function cloudApi(method,path,body){
  if(method==='DELETE'&&p.startsWith('/api/users/')){
   await requirePerm('users');const id=p.split('/').pop(),users=await getUsers(),u=users.find(x=>x.id===id);
   if(!u||u.admin)throw new Error('کاربر قابل حذف نیست.');
-  await supaRpc('manage_staff_profile',{p_id:id,p_username:u.username,p_permissions:[],p_active:false});return{ok:true};
+  await manageStaffUser('delete',id);return{ok:true};
  }
  if(method==='PUT'&&p==='/api/config'){
   await requirePerm('settings');
@@ -778,7 +785,7 @@ async function loadPanel(){
 async function drawUsers(){
  $('permissionChoices').innerHTML=PERMS.map(([k,l])=>'<label><span><input type="checkbox" data-newperm="'+k+'" checked> '+l+'</span></label>').join('');
  const users=await api('GET','/api/users');
- $('usersRows').innerHTML=users.map(u=>'<tr><td>'+esc(u.username)+(u.admin?' (مدیر)':'')+'</td><td>'+(u.admin?'همه':u.permissions.map(k=>PERMS.find(p=>p[0]===k)?.[1]||k).join('، ')||'بدون دسترسی')+'</td><td>'+(u.active?'فعال':'غیرفعال')+'</td><td>'+(u.admin?'—':'<button type="button" data-user-toggle="'+u.id+'" data-active="'+u.active+'">'+(u.active?'غیرفعال‌کردن':'فعال‌کردن')+'</button> <button type="button" data-user-permissions="'+u.id+'">دسترسی‌ها</button> <button type="button" class="danger" data-user-delete="'+u.id+'">حذف</button>')+'</td></tr>').join('');
+ $('usersRows').innerHTML=users.map(u=>'<tr><td>'+esc(u.username)+(u.admin?' (مدیر)':'')+'</td><td>'+(u.admin?'همه':u.permissions.map(k=>PERMS.find(p=>p[0]===k)?.[1]||k).join('، ')||'بدون دسترسی')+'</td><td>'+(u.active?'فعال':'غیرفعال')+'</td><td>'+(u.admin?'—':'<button type="button" data-user-toggle="'+u.id+'" data-active="'+u.active+'">'+(u.active?'غیرفعال‌کردن':'فعال‌کردن')+'</button> <button type="button" data-user-permissions="'+u.id+'">دسترسی‌ها</button> <button type="button" data-user-password="'+u.id+'">تغییر رمز</button> <button type="button" class="danger" data-user-delete="'+u.id+'">حذف کامل</button>')+'</td></tr>').join('');
 }
 function drawLock(){
   $('lockState').textContent=cfg.lock?'قفل فعال است: بخش‌های دفتر، گزارش و پنل رمز می‌خواهند. صندوق (محاسبه و ثبت) بدون رمز کار می‌کند.':'قفل غیرفعال است و هر کسی به دفتر، گزارش و پنل دسترسی دارد. با ثبت رمز جدید دوباره فعال می‌شود.';
@@ -841,7 +848,7 @@ document.addEventListener('change',e=>{
   if(t.dataset.item){qty[t.dataset.item]=+t.value;updateCalc()}
   else if(t.closest('[data-page=panel]'))panelInput(t);
 });
-let armT;
+let armT,passwordTargetId=null;
 document.addEventListener('click',async e=>{
   const t=e.target.closest('button');if(!t)return;const d=t.dataset;
   if(d.go)return go(d.go);
@@ -884,7 +891,16 @@ document.addEventListener('click',async e=>{
   if(t.id==='createUser'){try{const permissions=[...document.querySelectorAll('[data-newperm]:checked')].map(x=>x.dataset.newperm);await api('POST','/api/users',{username:$('userName').value,password:$('userPass').value,permissions});$('userName').value='';$('userPass').value='';await drawUsers();toast('کاربر ساخته شد.')}catch(err){toast(err.message,true)}return}
   if(d.userToggle){try{await api('PATCH','/api/users/'+d.userToggle,{active:d.active!=='true'});await drawUsers();toast('وضعیت کاربر تغییر کرد.')}catch(err){toast(err.message,true)}return}
   if(d.userPermissions){const users=await getUsers(),u=users.find(x=>x.id===d.userPermissions);if(!u)return;const current=u.permissions.join(',');const value=prompt('کلیدهای دسترسی را با ویرگول جدا کنید:\n'+PERMS.map(x=>x[0]+' = '+x[1]).join('\n'),current);if(value===null)return;try{await api('PATCH','/api/users/'+u.id,{permissions:value.split(',').map(x=>x.trim()).filter(Boolean)});await drawUsers();toast('دسترسی‌ها به‌روزرسانی شد.')}catch(err){toast(err.message,true)}return}
-  if(d.userDelete){if(!confirm('این کاربر حذف شود؟'))return;try{await api('DELETE','/api/users/'+d.userDelete);await drawUsers();toast('دسترسی کاربر غیرفعال شد.')}catch(err){toast(err.message,true)}return}
+  if(d.userPassword){const users=await getUsers(),u=users.find(x=>x.id===d.userPassword);if(!u)return;passwordTargetId=u.id;$('userPasswordInput').value='';$('userPasswordConfirm').value='';$('userPasswordErr').textContent='';$('userPasswordModal').hidden=false;$('userPasswordInput').focus();return}
+  if(d.userDelete){const users=await getUsers(),u=users.find(x=>x.id===d.userDelete);if(!u)return;if(!confirm('حساب کاربری «'+u.username+'» به‌طور کامل حذف شود؟ این کار قابل بازگشت نیست.'))return;try{await api('DELETE','/api/users/'+d.userDelete);await drawUsers();toast('حساب کاربری به‌طور کامل حذف شد.')}catch(err){toast(err.message,true)}return}
+  if(t.id==='userPasswordCancel'){passwordTargetId=null;$('userPasswordModal').hidden=true;$('userPasswordInput').value='';$('userPasswordConfirm').value='';return}
+  if(t.id==='userPasswordSave'){
+    const password=$('userPasswordInput').value,confirmPassword=$('userPasswordConfirm').value;
+    if(password.length<6||password.length>24){$('userPasswordErr').textContent='رمز جدید باید بین ۶ تا ۲۴ نویسه باشد.';return}
+    if(password!==confirmPassword){$('userPasswordErr').textContent='تکرار رمز با رمز جدید مطابقت ندارد.';return}
+    if(!passwordTargetId)return;
+    t.disabled=true;try{await api('PATCH','/api/users/'+passwordTargetId+'/password',{password});$('userPasswordModal').hidden=true;$('userPasswordInput').value='';$('userPasswordConfirm').value='';passwordTargetId=null;toast('رمز کاربر با موفقیت تغییر کرد.')}catch(err){$('userPasswordErr').textContent=err.message||'تغییر رمز انجام نشد.'}finally{t.disabled=false}return;
+  }
   if(t.id==='setPin'){
     try{await api('POST','/api/pin',{pin:$('newPin').value});$('newPin').value='';await loadConfig();loadPanel();toast('رمز جدید ثبت شد.')}
     catch(err){err.auth?go('panel'):toast(err.message,true)}return}
