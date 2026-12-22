@@ -59,6 +59,7 @@ nav button[aria-current=page]{background:var(--teal);border-color:var(--teal);co
 .ico svg{width:26px;height:26px}
 .ico:hover{color:var(--orange)}
 .ico[aria-current=page]{color:var(--ink)}
+ .logout-user{position:absolute;top:0;right:0;width:auto;min-width:76px;height:36px;padding:4px 12px;border-radius:18px;border-color:var(--pink);color:var(--fg);font-size:13px;background:var(--card)}
 .gear{position:absolute;top:0;left:0;width:36px;height:36px;border-radius:50%}
 .gear svg{width:20px;height:20px}
 .gear[aria-current=page]{background:var(--teal);border-color:var(--teal);color:var(--ink)}
@@ -146,6 +147,7 @@ button.main{background:linear-gradient(110deg,#9864f5,#6944dc);color:#fff;border
     <button type="button" class="ico" data-go="book" aria-label="دفتر" title="دفتر و تقویم"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6c-2-1.5-5-2-9-1.5v14c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5v-14c-4-.5-7 0-9 1.5z"/><path d="M12 6v14"/></svg></button>
     <button type="button" class="ico" data-go="report" aria-label="گزارش" title="گزارش"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20v-6M12 20V5M19 20v-9"/><path d="M3 20h18"/></svg></button>
   </nav>
+  <button type="button" class="logout-user" id="logoutUser" hidden>Log Out</button>
   <button type="button" class="ico gear" data-go="panel" aria-label="پنل مدیریت" title="پنل مدیریت"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg></button>
   <button type="button" class="ico gear viewbtn" id="viewBtn"><span class="toLaptop"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 20h20"/></svg></span><span class="toPhone"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></span></button>
 </header>
@@ -223,7 +225,7 @@ button.main{background:linear-gradient(110deg,#9864f5,#6944dc);color:#fff;border
 
   <h3>مدیریت کاربران</h3>
   <p class="note">حساب‌ها و مجوزهای هر کاربر؛ داده‌ها فقط در همین مرورگر ذخیره می‌شوند.</p>
-  <div class="fields"><label>نام کاربری<input id="userName" maxlength="32" autocomplete="off"></label><label>رمز عبور<input id="userPass" type="password" maxlength="128" autocomplete="new-password"></label></div>
+  <div class="fields"><label>نام کاربری<input id="userName" maxlength="32" autocomplete="off"></label><label>رمز عبور<input id="userPass" type="password" minlength="4" maxlength="24" autocomplete="new-password"></label></div>
   <div id="permissionChoices" class="fields"></div>
   <div class="actions"><button type="button" class="main" id="createUser">ساخت کاربر</button></div>
   <div class="scroll"><table><thead><tr><th>کاربر</th><th>دسترسی‌ها</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody id="usersRows"></tbody></table></div>
@@ -244,7 +246,7 @@ button.main{background:linear-gradient(110deg,#9864f5,#6944dc);color:#fff;border
   <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="authTitle">
     <h2 id="authTitle">ورود به Game Center</h2><p class="note" id="authHint"></p>
     <label>نام کاربری<input id="authUser" autocomplete="off" autocapitalize="none"></label>
-    <label>رمز عبور<input id="authPass" type="password" autocomplete="new-password"></label>
+    <label>رمز عبور<input id="authPass" type="password" minlength="4" maxlength="24" autocomplete="new-password"></label>
     <p class="err" id="authErr" role="alert"></p>
     <div class="actions"><button type="button" class="main" id="authSubmit" style="flex:1">ورود</button></div>
   </div>
@@ -318,13 +320,13 @@ async function localApi(method,path,body){
  if(method==='POST'&&p==='/api/setup-admin'){
   if((await getUsers()).length)fail('مدیر اولیه قبلاً ساخته شده است.');
   const username=String(body?.username||'').trim(),password=String(body?.password||'');
-  if(!/^[a-zA-Z0-9_.-]{3,32}$/.test(username)||password.length<8)fail('نام کاربری حداقل ۳ نویسه انگلیسی و رمز حداقل ۸ نویسه باشد.');
+  if(!/^[a-zA-Z0-9_.-]{3,32}$/.test(username)||password.length<4||password.length>24)fail('نام کاربری حداقل ۳ نویسه انگلیسی و رمز باید ۴ تا ۲۴ نویسه باشد.');
   const u={id:crypto.randomUUID(),username,passwordHash:await userHash(password),admin:true,active:true,permissions:fullPerms()};await setUsers([u]);setToken(u.id);currentUser={...u,token:u.id};return{token:u.id};
  }
  if(method==='GET'&&p==='/api/users'){await requirePerm('users');return(await getUsers()).map(({passwordHash,...u})=>u)}
  if(method==='POST'&&p==='/api/users'){
   await requirePerm('users');const users=await getUsers(),username=String(body.username||'').trim(),password=String(body.password||'');
-  if(!/^[a-zA-Z0-9_.-]{3,32}$/.test(username)||password.length<8)fail('نام کاربری حداقل ۳ نویسه انگلیسی و رمز حداقل ۸ نویسه باشد.');
+  if(!/^[a-zA-Z0-9_.-]{3,32}$/.test(username)||password.length<4||password.length>24)fail('نام کاربری حداقل ۳ نویسه انگلیسی و رمز باید ۴ تا ۲۴ نویسه باشد.');
   if(users.some(x=>x.username.toLowerCase()===username.toLowerCase()))fail('این نام کاربری قبلاً ثبت شده است.');
   users.push({id:crypto.randomUUID(),username,passwordHash:await userHash(password),admin:false,active:true,permissions:Array.isArray(body.permissions)?body.permissions.filter(x=>PERMS.some(p=>p[0]===x)):[]});await setUsers(users);return{ok:true};
  }
@@ -332,7 +334,7 @@ async function localApi(method,path,body){
   await requirePerm('users');const users=await getUsers(),u=users.find(x=>x.id===p.split('/').pop());if(!u||u.admin)fail('کاربر قابل ویرایش نیست.');
   if(Array.isArray(body.permissions))u.permissions=body.permissions.filter(x=>PERMS.some(p=>p[0]===x));
   if(typeof body.active==='boolean')u.active=body.active;
-  if(body.password){if(String(body.password).length<8)fail('رمز حداقل ۸ نویسه باشد.');u.passwordHash=await userHash(String(body.password))}
+  if(body.password){if(String(body.password).length<4||String(body.password).length>24)fail('رمز باید ۴ تا ۲۴ نویسه باشد.');u.passwordHash=await userHash(String(body.password))}
   await setUsers(users);return{ok:true};
  }
  if(method==='DELETE'&&p.startsWith('/api/users/')){await requirePerm('users');const id=p.split('/').pop();await setUsers((await getUsers()).filter(x=>x.id!==id||x.admin));return{ok:true}}
@@ -374,7 +376,7 @@ async function localApi(method,path,body){
  fail('درخواست ناشناخته است.')
 }
 let token=null,currentUser=null;
-function setToken(t){token=t;currentUser=null;}
+function setToken(t){token=t;currentUser=null;const b=$('logoutUser');if(b)b.hidden=!t;}
 const PERMS=[['calc','محاسبه'],['save','ثبت حساب'],['book','دفتر و مشاهده حساب‌ها'],['delete','حذف حساب'],['report','گزارش'],['export','خروجی و پشتیبان'],['settings','تنظیمات و تعرفه‌ها'],['users','مدیریت کاربران']];
 const fullPerms=()=>PERMS.map(x=>x[0]);
 const userHash=s=>pinHash('GameCenterUser|'+s);
@@ -402,7 +404,7 @@ async function loadConfig(){
 async function loginPrompt(){
  const state=await api('GET','/api/auth-state'),setup=!state.hasUsers;
  $('authTitle').textContent=setup?'ساخت مدیر اصلی':'ورود به Game Center';
- $('authHint').textContent=setup?'حساب مدیر اصلی را بسازید؛ رمز عبور حداقل ۸ نویسه باشد.':'نام کاربری و رمز عبور را دستی وارد کنید.';
+ $('authHint').textContent=setup?'حساب مدیر اصلی را بسازید؛ رمز عبور باید ۴ تا ۲۴ نویسه باشد. عددیِ تنها هم قابل قبول است.':'نام کاربری و رمز عبور را دستی وارد کنید؛ رمز ۴ تا ۲۴ نویسه است.';
  $('authUser').value='';$('authPass').value='';$('authErr').textContent='';$('authModal').hidden=false;
  return new Promise(resolve=>{
   let busy=false;
@@ -681,7 +683,7 @@ document.addEventListener('click',async e=>{
     catch(err){err.auth?go('panel'):toast(err.message,true)}return}
   if(t.id==='dlDb'){try{await requirePerm('export');await download('/api/backup','gamenet-'+cfg.today+'.json')}catch(err){toast(err.message,true)}return}
   if(t.id==='dlCsv'){try{await requirePerm('export');await download('/api/export','gamenet-all.csv')}catch(err){toast(err.message,true)}return}
-  if(t.id==='logout'){setToken(null);currentUser=null;cal=null;show('calc');await loginPrompt()}
+  if(t.id==='logout'||t.id==='logoutUser'){setToken(null);currentUser=null;cal=null;show('calc');await loginPrompt()}
 });
 
 function setView(v,save){
