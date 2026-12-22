@@ -258,7 +258,7 @@ html.auth-locked main{visibility:hidden!important;pointer-events:none!important}
   <div class="actions"><button type="button" id="dlDb">دانلود پشتیبان JSON</button><button type="button" id="dlCsv">خروجی اکسل همه‌ی حساب‌ها</button><button type="button" id="logout">خروج از پنل</button></div>
 </section>
 </main>
-<div class="site-credit" aria-label="Created by DMosi">Create By @DMosi</div>
+<div class="site-credit"><a href="https://t.me/DMosi" target="_blank" rel="noopener noreferrer" aria-label="Telegram: @DMosi"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.7 4.4 18.5 20c-.2 1.1-.9 1.4-1.8.9l-5-3.7-2.4 2.3c-.3.3-.5.5-1 .5l.4-5.1 9.3-8.4c.4-.4-.1-.6-.6-.2L6 13.5l-4.9-1.6c-1.1-.3-1.1-1.1.2-1.6L20.4 3c.9-.3 1.7.2 1.3 1.4Z"/></svg><span>Create By @DMosi</span></a></div>
 
 <div class="modal auth-modal" id="authModal">
   <div class="dialog auth-dialog" role="dialog" aria-modal="true" aria-labelledby="authTitle">
@@ -266,7 +266,6 @@ html.auth-locked main{visibility:hidden!important;pointer-events:none!important}
     <p class="auth-kicker">GAME CENTER</p>
     <h2 id="authTitle">ورود کارکنان</h2>
     <p class="auth-access">دسترسی برای کارکنان</p>
-    <p class="note auth-hint" id="authHint"></p>
     <label>نام کاربری<input id="authUser" autocomplete="off" autocapitalize="none"></label>
     <label>رمز عبور<input id="authPass" type="password" minlength="4" maxlength="24" autocomplete="new-password"></label>
     <p class="err" id="authErr" role="alert"></p>
@@ -497,7 +496,7 @@ async function cloudApi(method,path,body){
  }
  if(method==='POST'&&p==='/api/setup-admin'){
   const username=String(body?.username||'').trim().toLowerCase(),password=String(body?.password||'');
-  if(!/^[a-zA-Z0-9_.-]{3,32}$/.test(username)||password.length<6||password.length>24)throw new Error('نام کاربری باید ۳ تا ۳۲ نویسه انگلیسی و رمز عبور ۶ تا ۲۴ نویسه باشد.');
+  if(!/^[a-zA-Z0-9_.-]{3,32}$/.test(username)||password.length<4||password.length>24)throw new Error('نام کاربری باید ۳ تا ۳۲ نویسه انگلیسی و رمز عبور نامعتبر است.');
   const signup=await supaRequest('/auth/v1/signup',{method:'POST',headers:{Authorization:'Bearer '+SUPA_KEY},body:JSON.stringify({email:authEmail(username),password})});
   if(!signup?.access_token||!signup?.user?.id)throw new Error('حساب ساخته شد، اما نشست ورود دریافت نشد. تأیید ایمیل را در Supabase خاموش نگه دارید و دوباره تلاش کنید.');
   const old=token;token=signup.access_token;
@@ -522,7 +521,7 @@ async function cloudApi(method,path,body){
  if(method==='POST'&&p==='/api/users'){
   await requirePerm('users');
   const username=String(body?.username||'').trim().toLowerCase(),password=String(body?.password||'');
-  if(!/^[a-zA-Z0-9_.-]{3,32}$/.test(username)||password.length<6||password.length>24)throw new Error('نام کاربری باید ۳ تا ۳۲ نویسه و رمز عبور ۶ تا ۲۴ نویسه باشد.');
+  if(!/^[a-zA-Z0-9_.-]{3,32}$/.test(username)||password.length<4||password.length>24)throw new Error('نام کاربری باید ۳ تا ۳۲ نویسه و رمز عبور ۶ تا ۲۴ نویسه باشد.');
   const existing=await supaRequest('/rest/v1/staff_profiles?select=id&username=eq.'+encodeURIComponent(username)+'&limit=1');
   if(existing?.length)throw new Error('این نام کاربری قبلاً ثبت شده است.');
   const signup=await supaRequest('/auth/v1/signup',{method:'POST',headers:{Authorization:'Bearer '+SUPA_KEY},body:JSON.stringify({email:authEmail(username),password})});
@@ -611,7 +610,7 @@ async function loginPrompt(){
  const state=await api('GET','/api/auth-state'),setup=!state.hasUsers;
  $('authTitle').textContent=setup?'ساخت مدیر اصلی':'ورود کارکنان';
  $('authSubmit').textContent=setup?'ایجاد مدیر و ورود':'Log In';
- $('authHint').textContent=setup?'حساب مدیر اصلی را بسازید؛ رمز عبور باید ۶ تا ۲۴ نویسه باشد.':'نام کاربری و رمز عبور کارکنان را وارد کنید؛ رمز ۶ تا ۲۴ نویسه است.';
+ 
  $('authUser').value='';$('authPass').value='';$('authErr').textContent='';$('authModal').hidden=false;
  return new Promise(resolve=>{
   let busy=false;
