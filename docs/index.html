@@ -397,22 +397,205 @@ async function localApi(method,path,body){
  if(method==='POST'&&p==='/api/pin'){await requirePerm('settings');if(body.lock===false){c.lock=false;await metaPut('config',c);return{ok:true}}if(!/^\d{4,12}$/.test(String(body.pin||'')))fail('رمز باید 4 تا 12 رقم باشد.');await metaPut('pin_hash',await pinHash(body.pin));c.lock=true;await metaPut('config',c);return{ok:true}}
  fail('درخواست ناشناخته است.')
 }
-let token=null,currentUser=null;
-function setToken(t){token=t;currentUser=null;const b=$('logoutUser');if(b)b.hidden=!t;}
+let token=null,currentUser=null,supaRefreshToken=null;
+const SUPA_URL='https://cqnkgykjpdekcstsshtt.supabase.co';
+const SUPA_KEY='sb_publishable_ZQdOLaoFJO5tpQVYnCEYZw_WMgMDhNq';
+function setToken(t,refresh){
+ token=t||null;if(refresh!==undefined)supaRefreshToken=refresh||null;
+ currentUser=null;
+ try{if(token)localStorage.setItem('gn_supa_session',JSON.stringify({access_token:token,refresh_token:supaRefreshToken}));else localStorage.removeItem('gn_supa_session')}catch{}
+ const b=$('logoutUser');if(b)b.hidden=!token;
+}
+try{const saved=JSON.parse(localStorage.getItem('gn_supa_session')||'null');if(saved?.access_token){token=saved.access_token;supaRefreshToken=saved.refresh_token||null}}catch{}
 const PERMS=[['calc','محاسبه'],['save','ثبت حساب'],['book','دفتر و مشاهده حساب‌ها'],['delete','حذف حساب'],['report','گزارش'],['export','خروجی و پشتیبان'],['settings','تنظیمات و تعرفه‌ها'],['users','مدیریت کاربران']];
 const fullPerms=()=>PERMS.map(x=>x[0]);
 const userHash=s=>pinHash('GameCenterUser|'+s);
-async function getUsers(){return await metaGet('users')||[]}
-async function setUsers(v){await metaPut('users',v)}
-async function activeUser(){if(!token)return null;if(currentUser&&currentUser.token===token)return currentUser;const u=(await getUsers()).find(x=>x.id===token&&x.active!==false);if(u){currentUser={...u,token};return currentUser}return null}
+function supaError(data,status){
+ const msg=data?.msg||data?.message||data?.error_description||data?.error||('خطای سرور ('+status+')');
+ const e=new Error(typeof msg==='string'?msg:'خطا در ارتباط با سرور');
+ if(status===401||status===403)e.auth=true;
+ return e;
+}
+async function refreshSupaSession(){
+ if(!supaRefreshToken)return false;
+ const r=await fetch(SUPA_URL+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:SUPA_KEY,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:supaRefreshToken})});
+ const d=await r.json().catch(()=>({}));
+ if(!r.ok||!d.access_token){setToken(null);return false}
+ setToken(d.access_token,d.refresh_token);return true;
+}
+async function supaRequest(path,options={},retry=true){
+ const headers={apikey:SUPA_KEY,'Content-Type':'application/json',...(options.headers||{})};
+ headers.Authorization='Bearer '+(token||SUPA_KEY);
+ const r=await fetch(SUPA_URL+path,{...options,headers});
+ const raw=await r.text();let data=null;try{data=raw?JSON.parse(raw):null}catch{data=raw}
+ if(r.status===401&&retry&&supaRefreshToken&&await refreshSupaSession())return supaRequest(path,options,false);
+ if(!r.ok)throw supaError(data,r.status);
+ return data;
+}
+const authEmail=name=>String(name||'').trim().toLowerCase()+'@gamenet.local';
+async function supaRpc(name,args={},publicCall=false){
+ const old=token;if(publicCall)token=null;
+ try{return await supaRequest('/rest/v1/rpc/'+name,{method:'POST',body:JSON.stringify(args)})}
+ finally{if(publicCall)token=old}
+}
+async function profileFor(id){
+ const rows=await supaRequest('/rest/v1/staff_profiles?select=id,username,is_admin,active,permissions&id=eq.'+encodeURIComponent(id)+'&limit=1');
+ return rows?.[0]||null;
+}
+async function getUsers(){
+ const rows=await supaRequest('/rest/v1/staff_profiles?select=id,username,is_admin,active,permissions&order=created_at.asc');
+ return (rows||[]).map(u=>({id:u.id,username:u.username,admin:!!u.is_admin,active:!!u.active,permissions:u.permissions||[]}));
+}
+async function setUsers(v){throw new Error('ویرایش کاربران باید از پنل مدیریت انجام شود.')}
+async function activeUser(){
+ if(!token)return null;
+ if(currentUser&&currentUser.token===token)return currentUser;
+ const u=await profileFor((await supaRequest('/auth/v1/user')).id);
+ if(!u||!u.active){setToken(null);return null}
+ currentUser={id:u.id,username:u.username,admin:!!u.is_admin,active:!!u.active,permissions:u.permissions||[],token};
+ return currentUser;
+}
 async function hasPerm(p){const u=await activeUser();return !!u&&(u.admin||u.permissions.includes(p))}
 async function requirePerm(p){if(!await hasPerm(p))throw Error('برای این قابلیت دسترسی ندارید.')}
-
-async function api(method,path,body){return localApi(method,path,body)}
+async function migrateLocalData(){
+ const localCfg=await metaGet('config'),localBills=await billsAll();
+ const remoteCfg=await supaRequest('/rest/v1/app_config?select=id,data&limit=1');
+ const remoteBills=await supaRequest('/rest/v1/bills?select=id&limit=1');
+ if(!remoteCfg?.length&&localCfg){
+  await supaRequest('/rest/v1/app_config',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({id:true,data:localCfg})});
+ }
+ if(!remoteBills?.length&&localBills.length){
+  for(let i=0;i<localBills.length;i+=100){
+   const batch=localBills.slice(i,i+100).map(({id,...data})=>({data}));
+   await supaRequest('/rest/v1/bills',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify(batch)});
+  }
+ }
+ try{await metaPut('cloud_migrated',true)}catch{}
+ return {config:!!localCfg,bills:localBills.length};
+}
+async function cloudConfig(){
+ let rows=await supaRequest('/rest/v1/app_config?select=data&id=eq.true&limit=1');
+ if(!rows?.length){
+  const u=await activeUser();
+  if(!u?.admin)throw new Error('تنظیمات اولیه ثبت نشده است؛ مدیر اصلی باید وارد شود.');
+  const localCfg=await metaGet('config');
+  const data=localCfg||JSON.parse(JSON.stringify(defaultConfig));
+  await supaRequest('/rest/v1/app_config',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({id:true,data})});
+  rows=[{data}];
+ }
+ const localCfg=await metaGet('config');
+ return {...JSON.parse(JSON.stringify(rows[0].data)),lock:!!localCfg?.lock,today:localDay(new Date(),rows[0].data.day_start_hour||6),pin_default:false};
+}
+async function cloudBills(){
+ const rows=await supaRequest('/rest/v1/bills?select=id,data&order=id.asc');
+ return (rows||[]).map(x=>({...x.data,id:Number(x.id)}));
+}
+async function cloudApi(method,path,body){
+ const u=new URL(path,location.href),p=u.pathname,q=u.searchParams;
+ if(method==='GET'&&p==='/api/auth-state'){
+  const result=await supaRpc('has_staff',{},true);return{hasUsers:!!result};
+ }
+ if(method==='POST'&&p==='/api/setup-admin'){
+  const username=String(body?.username||'').trim().toLowerCase(),password=String(body?.password||'');
+  if(!/^[a-zA-Z0-9_.-]{3,32}$/.test(username)||password.length<6||password.length>24)throw new Error('نام کاربری باید ۳ تا ۳۲ نویسه انگلیسی و رمز عبور ۶ تا ۲۴ نویسه باشد.');
+  const signup=await supaRequest('/auth/v1/signup',{method:'POST',body:JSON.stringify({email:authEmail(username),password})});
+  if(!signup?.access_token||!signup?.user?.id)throw new Error('حساب ساخته شد، اما نشست ورود دریافت نشد. تأیید ایمیل را در Supabase خاموش نگه دارید و دوباره تلاش کنید.');
+  const old=token;token=signup.access_token;
+  try{await supaRpc('bootstrap_admin',{p_username:username});}
+  catch(e){token=old;throw e}
+  setToken(signup.access_token,signup.refresh_token);currentUser=null;
+  await migrateLocalData();
+  return{token};
+ }
+ if(method==='POST'&&p==='/api/login'){
+  const username=String(body?.username||'').trim().toLowerCase(),password=String(body?.password||'');
+  if(!/^[a-zA-Z0-9_.-]{3,32}$/.test(username)||!password)throw new Error('نام کاربری یا رمز عبور نامعتبر است.');
+  const d=await supaRequest('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:authEmail(username),password})});
+  setToken(d.access_token,d.refresh_token);
+  const u=await activeUser();if(!u){setToken(null);throw new Error('این حساب در فهرست کارکنان فعال نیست.')}
+  await migrateLocalData();
+  return{token};
+ }
+ if(method==='GET'&&p==='/api/config')return await cloudConfig();
+ if(method==='POST'&&p==='/api/pin')return await localApi(method,path,body);
+ if(method==='GET'&&p==='/api/users') {await requirePerm('users');return await getUsers()}
+ if(method==='POST'&&p==='/api/users'){
+  await requirePerm('users');
+  const username=String(body?.username||'').trim().toLowerCase(),password=String(body?.password||'');
+  if(!/^[a-zA-Z0-9_.-]{3,32}$/.test(username)||password.length<6||password.length>24)throw new Error('نام کاربری باید ۳ تا ۳۲ نویسه و رمز عبور ۶ تا ۲۴ نویسه باشد.');
+  const existing=await supaRequest('/rest/v1/staff_profiles?select=id&username=eq.'+encodeURIComponent(username)+'&limit=1');
+  if(existing?.length)throw new Error('این نام کاربری قبلاً ثبت شده است.');
+  const signup=await supaRequest('/auth/v1/signup',{method:'POST',body:JSON.stringify({email:authEmail(username),password})});
+  if(!signup?.user?.id)throw new Error('ساخت حساب کاربری انجام نشد.');
+  const permissions=Array.isArray(body.permissions)?body.permissions.filter(x=>PERMS.some(p=>p[0]===x)):[];
+  await supaRpc('manage_staff_profile',{p_id:signup.user.id,p_username:username,p_permissions:permissions,p_active:true});
+  return{ok:true};
+ }
+ if(method==='PATCH'&&p.startsWith('/api/users/')){
+  await requirePerm('users');
+  const id=p.split('/').pop(),users=await getUsers(),u=users.find(x=>x.id===id);
+  if(!u||u.admin)throw new Error('کاربر قابل ویرایش نیست.');
+  const permissions=Array.isArray(body.permissions)?body.permissions.filter(x=>PERMS.some(p=>p[0]===x)):u.permissions;
+  await supaRpc('manage_staff_profile',{p_id:id,p_username:u.username,p_permissions:permissions,p_active:typeof body.active==='boolean'?body.active:u.active});
+  return{ok:true};
+ }
+ if(method==='DELETE'&&p.startsWith('/api/users/')){
+  await requirePerm('users');const id=p.split('/').pop(),users=await getUsers(),u=users.find(x=>x.id===id);
+  if(!u||u.admin)throw new Error('کاربر قابل حذف نیست.');
+  await supaRpc('manage_staff_profile',{p_id:id,p_username:u.username,p_permissions:[],p_active:false});return{ok:true};
+ }
+ if(method==='PUT'&&p==='/api/config'){
+  await requirePerm('settings');
+  const cs=body.consoles,ss=body.systems,its=body.items,st=body.settings||{};
+  if(!Array.isArray(cs)||!cs.length)throw new Error('حداقل یک کنسول لازم است.');
+  const names=new Set();for(const x of cs){if(!x.name||!x.name.trim()||names.has(x.name.trim()))throw new Error('نام کنسول نامعتبر یا تکراری است.');names.add(x.name.trim());if(!Array.isArray(x.p)||x.p.length!==4||!x.p.every(v=>Number.isInteger(v)&&v>=0&&v<=1e8))throw new Error('نرخ کنسول نامعتبر است.')}
+  if(!Array.isArray(ss)||!ss.length)throw new Error('حداقل یک سیستم لازم است.');const nums=new Set();for(const x of ss){if(!Number.isInteger(x.num)||x.num<1||x.num>99||nums.has(x.num)||!names.has(x.console))throw new Error('شماره یا کنسول سیستم نامعتبر است.');nums.add(x.num)}
+  if(!Array.isArray(its)||its.length>30||its.some(x=>!x.name||!x.name.trim()||!Number.isInteger(x.price)||x.price<0))throw new Error('فهرست اقلام نامعتبر است.');
+  if(!Number.isInteger(st.round_to)||st.round_to<0||!Number.isInteger(st.min_minutes)||st.min_minutes<0||st.min_minutes>600||!Number.isInteger(st.day_start_hour)||st.day_start_hour<0||st.day_start_hour>12||!st.title||!st.title.trim())throw new Error('تنظیمات عمومی نامعتبر است.');
+  const old=await cloudConfig(),next={...old,title:st.title.trim(),round_to:st.round_to,min_minutes:st.min_minutes,day_start_hour:st.day_start_hour,consoles:cs.map(x=>({name:x.name.trim(),p:x.p})),systems:ss,items:its.map((x,i)=>({id:old.items?.[i]?.id||i+1,name:x.name.trim(),price:x.price}))};
+  delete next.today;delete next.pin_default;delete next.lock;
+  await supaRequest('/rest/v1/app_config?id=eq.true',{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({data:next})});
+  return {...next,today:localDay(new Date(),next.day_start_hour),pin_default:false,lock:!!old.lock};
+ }
+ if(method==='POST'&&p==='/api/bills'){
+  await requirePerm('save');const c=await cloudConfig(),sy=c.systems.find(x=>x.num===body.system);
+  if(!sy)throw new Error('شماره سیستم نامعتبر است.');
+  if(!Number.isInteger(body.players)||body.players<1||body.players>4)throw new Error('تعداد نفرات نامعتبر است.');
+  const co=c.consoles.find(x=>x.name===sy.console),rate=co&&co.p[body.players-1];if(!rate)throw new Error('نرخ این حالت ثبت نشده است.');
+  const parse=t=>{const m=/^(\d{2}):(\d{2})$/.exec(String(t));return m&&+m[1]<24&&+m[2]<60?+m[1]*60 + +m[2]:null};
+  const a=parse(body.start),b=parse(body.end);if(a===null||b===null)throw new Error('ساعت نامعتبر است.');if(a===b)throw new Error('ساعت شروع و پایان یکسان است.');
+  if(!['cash','card'].includes(body.pay))throw new Error('روش پرداخت نامعتبر است.');
+  let minutes=b-a;if(minutes<0)minutes+=1440;const billed=minutes<60?60:Math.round(minutes/15)*15,items=[],qty=body.qty||{};let extra=0;
+  for(const it of c.items){const n=Number(qty[it.id]||0);if(!Number.isInteger(n)||n<0||n>99)throw new Error('تعداد اقلام نامعتبر است.');if(n){items.push({name:it.name,qty:n,price:it.price});extra+=n*it.price}}
+  const play=roundUp(billed*rate/60,c.round_to),total=roundUp(play+extra,c.round_to),now=new Date(),created=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate())+'T'+pad(now.getHours())+':'+pad(now.getMinutes())+':'+pad(now.getSeconds());
+  const row={day:localDay(now,c.day_start_hour),created,system:sy.num,console:sy.console,players:body.players,t_start:body.start,t_end:body.end,minutes,billed,rate,play,items,extra,total,pay:body.pay};
+  const saved=await supaRequest('/rest/v1/bills?select=id',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify({data:row})});
+  return{id:Number(saved?.[0]?.id),day:row.day,total};
+ }
+ if(method==='GET'&&p==='/api/bills'){
+  await requirePerm('book');return (await cloudBills()).filter(x=>x.day===q.get('day')).sort((a,b)=>b.id-a.id);
+ }
+ const del=/^\/api\/bills\/(\d+)$/.exec(p);
+ if(method==='DELETE'&&del){await requirePerm('delete');await supaRequest('/rest/v1/bills?id=eq.'+del[1],{method:'DELETE'});return{ok:true}}
+ if(method==='GET'&&p==='/api/summary'){
+  await requirePerm('book');const rows=await cloudBills(),map={};
+  for(const x of rows){if(x.day<q.get('from')||x.day>q.get('to'))continue;const z=map[x.day]||(map[x.day]={day:x.day,count:0,total:0,cash:0,card:0});z.count++;z.total+=x.total;z[x.pay]+=x.total}
+  return Object.values(map).sort((a,b)=>a.day.localeCompare(b.day));
+ }
+ if(method==='GET'&&p==='/api/report'){
+  await requirePerm('report');const a=q.get('from'),b=q.get('to'),list=(await cloudBills()).filter(x=>x.day>=a&&x.day<=b),out={count:list.length,total:0,cash:0,card:0,perSystem:{},perConsole:{},items:{},perDay:{}};
+  const add=(o,k,x)=>{const z=o[k]||(o[k]={count:0,minutes:0,total:0});z.count++;z.minutes+=x.minutes;z.total+=x.total};
+  for(const x of list){out.total+=x.total;out[x.pay]+=x.total;add(out.perSystem,x.system,x);add(out.perConsole,x.console,x);add(out.perDay,x.day,x);for(const it of x.items){const z=out.items[it.name]||(out.items[it.name]={qty:0,amount:0});z.qty+=it.qty;z.amount+=it.qty*it.price}}
+  return out;
+ }
+ throw new Error('درخواست ناشناخته است.');
+}
+async function api(method,path,body){return cloudApi(method,path,body)}
 async function download(path,name){
  const u=new URL(path,location.href),p=u.pathname,q=u.searchParams;let data,type='text/csv;charset=utf-8';
- if(p==='/api/backup'){data=JSON.stringify({format:'GameCenterFifaBackup',version:1,exportedAt:new Date().toISOString(),config:await configGet(),bills:await billsAll()},null,2);type='application/json;charset=utf-8';name=name.replace(/\.db$/i,'.json')}
- else{const a=q.get('from')||'1900-01-01',b=q.get('to')||'2999-12-31',list=(await billsAll()).filter(x=>x.day>=a&&x.day<=b).sort((x,y)=>x.id-y.id);const cell=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';const lines=[['روز','زمان ثبت','سیستم','کنسول','نفرات','شروع','پایان','دقیقه','دقیقه محاسبه‌شده','نرخ ساعتی','هزینه بازی','خوراکی','مبلغ کل','پرداخت'].map(cell).join(',')];for(const x of list){lines.push([x.day,x.created,x.system,x.console,x.players,x.t_start,x.t_end,x.minutes,x.billed,x.rate,x.play,x.items.map(i=>i.name+' x'+i.qty).join(' + '),x.total,x.pay==='card'?'کارتخوان':'نقدی'].map(cell).join(','))}data='\uFEFF'+lines.join('\r\n')}
+ const all=await cloudBills(),config=await cloudConfig();
+ if(p==='/api/backup'){data=JSON.stringify({format:'GameCenterFifaBackup',version:2,exportedAt:new Date().toISOString(),config,bills:all},null,2);type='application/json;charset=utf-8';name=name.replace(/\.db$/i,'.json')}
+ else{const a=q.get('from')||'1900-01-01',b=q.get('to')||'2999-12-31',list=all.filter(x=>x.day>=a&&x.day<=b).sort((x,y)=>x.id-y.id);const cell=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';const lines=[['روز','زمان ثبت','سیستم','کنسول','نفرات','شروع','پایان','دقیقه','دقیقه محاسبه‌شده','نرخ ساعتی','هزینه بازی','خوراکی','مبلغ کل','پرداخت'].map(cell).join(',')];for(const x of list){lines.push([x.day,x.created,x.system,x.console,x.players,x.t_start,x.t_end,x.minutes,x.billed,x.rate,x.play,x.items.map(i=>i.name+' x'+i.qty).join(' + '),x.total,x.pay==='card'?'کارتخوان':'نقدی'].map(cell).join(','))}data='\uFEFF'+lines.join('\r\n')}
  const blob=new Blob([data],{type:type}),a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1200)
 }
 let cfg=null;
@@ -428,7 +611,7 @@ async function loginPrompt(){
  const state=await api('GET','/api/auth-state'),setup=!state.hasUsers;
  $('authTitle').textContent=setup?'ساخت مدیر اصلی':'ورود کارکنان';
  $('authSubmit').textContent=setup?'ایجاد مدیر و ورود':'Log In';
- $('authHint').textContent=setup?'حساب مدیر اصلی را بسازید؛ رمز عبور باید ۴ تا ۲۴ نویسه باشد. عددیِ تنها هم قابل قبول است.':'نام کاربری و رمز عبور را دستی وارد کنید؛ رمز ۴ تا ۲۴ نویسه است.';
+ $('authHint').textContent=setup?'حساب مدیر اصلی را بسازید؛ رمز عبور باید ۶ تا ۲۴ نویسه باشد.':'نام کاربری و رمز عبور کارکنان را وارد کنید؛ رمز ۶ تا ۲۴ نویسه است.';
  $('authUser').value='';$('authPass').value='';$('authErr').textContent='';$('authModal').hidden=false;
  return new Promise(resolve=>{
   let busy=false;
@@ -623,7 +806,7 @@ async function saveConfig(){
   draft.title=$('gTitle').value;draft.round_to=num($('gRound').value);draft.min_minutes=num($('gMin').value);draft.day_start_hour=num($('gDay').value);
   draft.systems.sort((a,b)=>a.num-b.num);
   button.disabled=true;button.textContent='در حال ذخیره…';
-  saveStatus('saving','در حال ذخیره تغییرات در حافظه همین مرورگر…');
+  saveStatus('saving','در حال ذخیره تغییرات در فضای ابری…');
   try{
     const out=await api('PUT','/api/config',{consoles:draft.consoles.map(c=>({name:c.name,p:c.p})),systems:draft.systems,items:draft.items.map(i=>({name:i.name,price:i.price})),settings:{title:draft.title,round_to:draft.round_to,min_minutes:draft.min_minutes,day_start_hour:draft.day_start_hour}});
     cfg=out;$('title').textContent=cfg.title;document.title=cfg.title;
@@ -720,8 +903,12 @@ let v0=null;try{v0=localStorage.getItem('gn_view')}catch{}
 setView(v0==='desktop'||v0==='mobile'?v0:(innerWidth>=900?'desktop':'mobile'));
 
 (async()=>{
-  try{await loadConfig();drawCalc();show('calc');if(!token||!await activeUser()){setToken(null);await loginPrompt()}else{await loadConfig();drawCalc();document.documentElement.classList.remove('auth-locked')}if(!await hasPerm('calc')){let next=null;for(const n of ['book','report','panel']){if(n==='panel'?(await hasPerm('settings')||await hasPerm('users')):await hasPerm(PAGE_PERM[n])){next=n;break}}if(next)await go(next);else{document.querySelectorAll('[data-page]').forEach(x=>x.hidden=true);toast('برای هیچ بخشی دسترسی ندارید.',true)}}}
-  catch(e){document.querySelector('main').insertAdjacentHTML('beforeend','<section class="wide"><div class="warn">مرورگر از IndexedDB پشتیبانی نمی‌کند یا دسترسی ذخیره‌سازی مسدود شده است.</div></section>')}
+  try{
+    show('calc');
+    if(!token||!await activeUser()){setToken(null);await loginPrompt()}
+    await loadConfig();drawCalc();document.documentElement.classList.remove('auth-locked');
+    if(!await hasPerm('calc')){let next=null;for(const n of ['book','report','panel']){if(n==='panel'?(await hasPerm('settings')||await hasPerm('users')):await hasPerm(PAGE_PERM[n])){next=n;break}}if(next)await go(next);else{document.querySelectorAll('[data-page]').forEach(x=>x.hidden=true);toast('برای هیچ بخشی دسترسی ندارید.',true)}}
+  }catch(e){document.querySelector('main').insertAdjacentHTML('beforeend','<section class="wide"><div class="warn">خطا در اتصال به فضای ابری: '+esc(e.message||'ارتباط برقرار نشد')+'</div></section>')}
 })();
 </script>
 </body>
