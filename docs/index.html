@@ -366,7 +366,7 @@ async function localApi(method,path,body){
   const parse=t=>{const m=/^(\d{2}):(\d{2})$/.exec(String(t));return m&&+m[1]<24&&+m[2]<60?+m[1]*60 + +m[2]:null};
   const a=parse(body.start),b=parse(body.end);if(a===null||b===null)fail('ساعت نامعتبر است.');if(a===b)fail('ساعت شروع و پایان یکسان است.');
   if(['cash','card'].indexOf(body.pay)<0)fail('روش پرداخت نامعتبر است.');
-  let minutes=b-a;if(minutes<0)minutes+=1440;const billed=minutes<c.min_minutes?c.min_minutes:Math.floor(minutes/15)*15+(minutes%15>=6?15:0);
+  let minutes=b-a;if(minutes<0)minutes+=1440;const billed=Math.max(minutes,c.min_minutes);
   const items=[],qty=body.qty||{};let extra=0;
   for(const it of c.items){const n=Number(qty[it.id]||0);if(!Number.isInteger(n)||n<0||n>99)fail('تعداد اقلام نامعتبر است.');if(n){items.push({name:it.name,qty:n,price:it.price});extra+=n*it.price}}
   const play=billed*rate/60,total=roundUp(play+extra,c.round_to),now=new Date();
@@ -564,7 +564,7 @@ async function cloudApi(method,path,body){
   const parse=t=>{const m=/^(\d{2}):(\d{2})$/.exec(String(t));return m&&+m[1]<24&&+m[2]<60?+m[1]*60 + +m[2]:null};
   const a=parse(body.start),b=parse(body.end);if(a===null||b===null)throw new Error('ساعت نامعتبر است.');if(a===b)throw new Error('ساعت شروع و پایان یکسان است.');
   if(!['cash','card'].includes(body.pay))throw new Error('روش پرداخت نامعتبر است.');
-  let minutes=b-a;if(minutes<0)minutes+=1440;const billed=minutes<c.min_minutes?c.min_minutes:Math.floor(minutes/15)*15+(minutes%15>=6?15:0),items=[],qty=body.qty||{};let extra=0;
+  let minutes=b-a;if(minutes<0)minutes+=1440;const billed=Math.max(minutes,c.min_minutes),items=[],qty=body.qty||{};let extra=0;
   for(const it of c.items){const n=Number(qty[it.id]||0);if(!Number.isInteger(n)||n<0||n>99)throw new Error('تعداد اقلام نامعتبر است.');if(n){items.push({name:it.name,qty:n,price:it.price});extra+=n*it.price}}
   const play=billed*rate/60,total=roundUp(play+extra,c.round_to),now=new Date(),created=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate())+'T'+pad(now.getHours())+':'+pad(now.getMinutes())+':'+pad(now.getSeconds());
   const row={day:localDay(now,c.day_start_hour),created,system:sy.num,console:sy.console,players:body.players,t_start:body.start,t_end:body.end,minutes,billed,rate,play,items,extra,total,pay:body.pay};
@@ -686,7 +686,7 @@ function updateCalc(){
   let r=null;
   if(!msg){
     let minutes=toMin(e)-toMin(s);if(minutes<0)minutes+=1440;
-    const billed=minutes<cfg.min_minutes?cfg.min_minutes:Math.floor(minutes/15)*15+(minutes%15>=6?15:0);
+    const billed=Math.max(minutes,cfg.min_minutes);
     const play=billed*rate/60;
     r={minutes,billed,play,total:roundUp(play+extra,cfg.round_to)};
   }
