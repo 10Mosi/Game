@@ -10,7 +10,13 @@
   "dir": "rtl",
   "icons": [
     {
-      "src": "icon.svg",
+      "src": "game-icon.png?v=2",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon.svg?v=2",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
