@@ -217,6 +217,7 @@ button.main{background:linear-gradient(110deg,#9864f5,#6944dc);color:#fff;border
     <label>ساعت شروع روز کاری (حساب‌های قبل از این ساعت، مال روز قبل حساب می‌شود)<input id="gDay" inputmode="numeric"></label>
   </div>
   <div class="actions"><button type="button" class="main" id="saveCfg">ذخیره تغییرات</button></div>
+  <p class="save-status" id="saveStatus" role="status" aria-live="polite" data-state="idle">هنوز تغییری ذخیره نشده است.</p>
 
   <h3>امنیت</h3>
   <p class="note" id="lockState"></p>
@@ -244,6 +245,9 @@ button.main{background:linear-gradient(110deg,#9864f5,#6944dc);color:#fff;border
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
+let toastTimer=null;
+function toast(message,bad=false){const el=$('toast');if(!el)return;el.textContent=String(message||'');el.classList.toggle('bad',!!bad);el.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{el.hidden=true},4000)}
+function saveStatus(state,message){const el=$('saveStatus');if(!el)return;el.dataset.state=state;el.textContent=message}
 const fmt=n=>Number(n).toLocaleString('en-US');
 const money=n=>fmt(n)+' تومان';
 const pad=n=>String(n).padStart(2,'0');
@@ -533,14 +537,25 @@ function panelInput(t){
   if(k==='iprice')draft.items[i].price=num(t.value);
 }
 async function saveConfig(){
+  const button=$('saveCfg');
+  if(button.disabled)return;
   draft.title=$('gTitle').value;draft.round_to=num($('gRound').value);draft.min_minutes=num($('gMin').value);draft.day_start_hour=num($('gDay').value);
   draft.systems.sort((a,b)=>a.num-b.num);
+  button.disabled=true;button.textContent='در حال ذخیره…';
+  saveStatus('saving','در حال ذخیره تغییرات در حافظه همین مرورگر…');
   try{
     const out=await api('PUT','/api/config',{consoles:draft.consoles.map(c=>({name:c.name,p:c.p})),systems:draft.systems,items:draft.items.map(i=>({name:i.name,price:i.price})),settings:{title:draft.title,round_to:draft.round_to,min_minutes:draft.min_minutes,day_start_hour:draft.day_start_hour}});
     cfg=out;$('title').textContent=cfg.title;document.title=cfg.title;
-    cfg.today=(await api('GET','/api/config')).today;
-    loadPanel();drawCalc();toast('تغییرات ذخیره شد.');
-  }catch(e){if(e.auth){setToken(null);go('panel')}else toast(e.message,true)}
+    cfg.today=out.today||localDay(new Date(),cfg.day_start_hour);
+    loadPanel();drawCalc();
+    saveStatus('success','✓ تغییرات با موفقیت ذخیره شد.');
+    toast('تغییرات با موفقیت ذخیره شد.');
+  }catch(e){
+    saveStatus('error','✕ ذخیره تغییرات انجام نشد: '+(e.message||'خطای نامشخص'));
+    if(e.auth){setToken(null);go('panel')}else toast('ذخیره انجام نشد: '+e.message,true);
+  }finally{
+    button.disabled=false;button.textContent='ذخیره تغییرات';
+  }
 }
 
 /* ---------- رویدادها ---------- */
