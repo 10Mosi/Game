@@ -233,7 +233,7 @@ html.auth-locked main{visibility:hidden!important;pointer-events:none!important}
   <h3>تنظیمات عمومی</h3>
   <div class="fields">
     <label>عنوان بالای صفحه<input id="gTitle" dir="ltr" maxlength="40"></label>
-    <label>گرد کردن مبلغ به بالا (تومان؛ 0 یعنی بدون گرد کردن)<input id="gRound" inputmode="numeric"></label>
+    <label>گرد کردن مبلغ نهایی به بالا (تومان؛ ۵۰۰۰ یعنی مضرب ۵ هزار)<input id="gRound" inputmode="numeric"></label>
     <label>حداقل زمان محاسبه (دقیقه)<input id="gMin" inputmode="numeric"></label>
     <label>ساعت شروع روز کاری (حساب‌های قبل از این ساعت، مال روز قبل حساب می‌شود)<input id="gDay" inputmode="numeric"></label>
   </div>
@@ -369,7 +369,7 @@ async function localApi(method,path,body){
   let minutes=b-a;if(minutes<0)minutes+=1440;const billed=minutes<c.min_minutes?c.min_minutes:Math.floor(minutes/15)*15+(minutes%15>=6?15:0);
   const items=[],qty=body.qty||{};let extra=0;
   for(const it of c.items){const n=Number(qty[it.id]||0);if(!Number.isInteger(n)||n<0||n>99)fail('تعداد اقلام نامعتبر است.');if(n){items.push({name:it.name,qty:n,price:it.price});extra+=n*it.price}}
-  const play=roundUp(billed*rate/60,c.round_to),total=roundUp(play+extra,c.round_to),now=new Date();
+  const play=billed*rate/60,total=roundUp(play+extra,c.round_to),now=new Date();
   const created=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate())+'T'+pad(now.getHours())+':'+pad(now.getMinutes())+':'+pad(now.getSeconds());
   const row={day:localDay(now,c.day_start_hour),created,system:sy.num,console:sy.console,players:body.players,t_start:body.start,t_end:body.end,minutes,billed,rate,play,items,extra,total,pay:body.pay};
   const id=await billAdd(row);return{id:Number(id),day:row.day,total:total}
@@ -566,7 +566,7 @@ async function cloudApi(method,path,body){
   if(!['cash','card'].includes(body.pay))throw new Error('روش پرداخت نامعتبر است.');
   let minutes=b-a;if(minutes<0)minutes+=1440;const billed=minutes<c.min_minutes?c.min_minutes:Math.floor(minutes/15)*15+(minutes%15>=6?15:0),items=[],qty=body.qty||{};let extra=0;
   for(const it of c.items){const n=Number(qty[it.id]||0);if(!Number.isInteger(n)||n<0||n>99)throw new Error('تعداد اقلام نامعتبر است.');if(n){items.push({name:it.name,qty:n,price:it.price});extra+=n*it.price}}
-  const play=roundUp(billed*rate/60,c.round_to),total=roundUp(play+extra,c.round_to),now=new Date(),created=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate())+'T'+pad(now.getHours())+':'+pad(now.getMinutes())+':'+pad(now.getSeconds());
+  const play=billed*rate/60,total=roundUp(play+extra,c.round_to),now=new Date(),created=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate())+'T'+pad(now.getHours())+':'+pad(now.getMinutes())+':'+pad(now.getSeconds());
   const row={day:localDay(now,c.day_start_hour),created,system:sy.num,console:sy.console,players:body.players,t_start:body.start,t_end:body.end,minutes,billed,rate,play,items,extra,total,pay:body.pay};
   const saved=await supaRequest('/rest/v1/bills?select=id',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify({data:row})});
   return{id:Number(saved?.[0]?.id),day:row.day,total};
@@ -687,7 +687,7 @@ function updateCalc(){
   if(!msg){
     let minutes=toMin(e)-toMin(s);if(minutes<0)minutes+=1440;
     const billed=minutes<cfg.min_minutes?cfg.min_minutes:Math.floor(minutes/15)*15+(minutes%15>=6?15:0);
-    const play=roundUp(billed*rate/60,cfg.round_to);
+    const play=billed*rate/60;
     r={minutes,billed,play,total:roundUp(play+extra,cfg.round_to)};
   }
   const rows=[['سیستم',sy?`${sy.num} (${esc(sy.console)}) - ${players} نفره`:'—'],
