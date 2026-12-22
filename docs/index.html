@@ -555,12 +555,13 @@ async function loadReport(){
 
 /* ---------- پنل مدیریت ---------- */
 let draft=null;
-function loadPanel(){
+async function loadPanel(){
   draft=JSON.parse(JSON.stringify(cfg));
   $('pinWarn').hidden=!cfg.pin_default;
   $('gTitle').value=draft.title;$('gRound').value=draft.round_to;$('gMin').value=draft.min_minutes;$('gDay').value=draft.day_start_hour;
   $('newPin').value='';
-  drawPanel();drawLock();if(await hasPerm('users'))drawUsers();else{ $('permissionChoices').hidden=true;$('createUser').hidden=true;$('usersRows').closest('.scroll').hidden=true;$('userName').parentElement.parentElement.hidden=true; }
+  drawPanel();drawLock();if(await hasPerm('users')){ $('permissionChoices').hidden=false;$('createUser').hidden=false;$('usersRows').closest('.scroll').hidden=false;$('userName').parentElement.parentElement.hidden=false;await drawUsers()}else{ $('permissionChoices').hidden=true;$('createUser').hidden=true;$('usersRows').closest('.scroll').hidden=true;$('userName').parentElement.parentElement.hidden=true; }
+  const canSettings=await hasPerm('settings');['pCon','pSys','pItems','gTitle','gRound','gMin','gDay','saveCfg','newPin','setPin','noLock'].forEach(id=>{const el=$(id);if(el){const host=el.closest('h3')||el;host.hidden=!canSettings}});
 }
 async function drawUsers(){
  $('permissionChoices').innerHTML=PERMS.map(([k,l])=>'<label><span><input type="checkbox" data-newperm="'+k+'" checked> '+l+'</span></label>').join('');
