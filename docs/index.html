@@ -329,11 +329,11 @@ async function localApi(method,path,body){
   users.push({id:crypto.randomUUID(),username,passwordHash:await userHash(password),admin:false,active:true,permissions:Array.isArray(body.permissions)?body.permissions.filter(x=>PERMS.some(p=>p[0]===x)):[]});await setUsers(users);return{ok:true};
  }
  if(method==='PATCH'&&p.startsWith('/api/users/')){
-  await requirePerm('users');const u=(await getUsers()).find(x=>x.id===p.split('/').pop());if(!u||u.admin)fail('کاربر قابل ویرایش نیست.');
+  await requirePerm('users');const users=await getUsers(),u=users.find(x=>x.id===p.split('/').pop());if(!u||u.admin)fail('کاربر قابل ویرایش نیست.');
   if(Array.isArray(body.permissions))u.permissions=body.permissions.filter(x=>PERMS.some(p=>p[0]===x));
   if(typeof body.active==='boolean')u.active=body.active;
   if(body.password){if(String(body.password).length<8)fail('رمز حداقل ۸ نویسه باشد.');u.passwordHash=await userHash(String(body.password))}
-  const users=await getUsers();await setUsers(users);return{ok:true};
+  await setUsers(users);return{ok:true};
  }
  if(method==='DELETE'&&p.startsWith('/api/users/')){await requirePerm('users');const id=p.split('/').pop();await setUsers((await getUsers()).filter(x=>x.id!==id||x.admin));return{ok:true}}
  if(method==='POST'&&p==='/api/bills'){await requirePerm('save');
