@@ -563,7 +563,7 @@ async function loadPanel(){
   drawPanel();drawLock();if(await hasPerm('users')){ $('permissionChoices').hidden=false;$('createUser').hidden=false;$('usersRows').closest('.scroll').hidden=false;$('userName').parentElement.parentElement.hidden=false;await drawUsers()}else{ $('permissionChoices').hidden=true;$('createUser').hidden=true;$('usersRows').closest('.scroll').hidden=true;$('userName').parentElement.parentElement.hidden=true; }
   const canSettings=await hasPerm('settings');['pCon','pSys','pItems','gTitle','gRound','gMin','gDay','saveCfg','newPin','setPin','noLock'].forEach(id=>{const el=$(id);if(el){const host=el.closest('h3')||el;host.hidden=!canSettings}});
 }
-async function drawUsers(){
+async async function drawUsers(){
  $('permissionChoices').innerHTML=PERMS.map(([k,l])=>'<label><span><input type="checkbox" data-newperm="'+k+'" checked> '+l+'</span></label>').join('');
  const users=await api('GET','/api/users');
  $('usersRows').innerHTML=users.map(u=>'<tr><td>'+esc(u.username)+(u.admin?' (مدیر)':'')+'</td><td>'+(u.admin?'همه':u.permissions.map(k=>PERMS.find(p=>p[0]===k)?.[1]||k).join('، ')||'بدون دسترسی')+'</td><td>'+(u.active?'فعال':'غیرفعال')+'</td><td>'+(u.admin?'—':'<button type="button" data-user-toggle="'+u.id+'" data-active="'+u.active+'">'+(u.active?'غیرفعال‌کردن':'فعال‌کردن')+'</button> <button type="button" data-user-permissions="'+u.id+'">دسترسی‌ها</button> <button type="button" class="danger" data-user-delete="'+u.id+'">حذف</button>')+'</td></tr>').join('');
@@ -694,7 +694,7 @@ let v0=null;try{v0=localStorage.getItem('gn_view')}catch{}
 setView(v0==='desktop'||v0==='mobile'?v0:(innerWidth>=900?'desktop':'mobile'));
 
 (async()=>{
-  try{await loadConfig();drawCalc();show('calc');if(!token||!await activeUser()){setToken(null);await loginPrompt()}else{await loadConfig();drawCalc()}if(!await hasPerm('calc')){const next=['book','report','panel'].find(async n=>PAGE_PERM[n]&&await hasPerm(PAGE_PERM[n]));if(next)await go(next);else{document.querySelectorAll('[data-page]').forEach(x=>x.hidden=true);toast('برای هیچ بخشی دسترسی ندارید.',true)}}}
+  try{await loadConfig();drawCalc();show('calc');if(!token||!await activeUser()){setToken(null);await loginPrompt()}else{await loadConfig();drawCalc()}if(!await hasPerm('calc')){let next=null;for(const n of ['book','report','panel']){if(n==='panel'?(await hasPerm('settings')||await hasPerm('users')):await hasPerm(PAGE_PERM[n])){next=n;break}}if(next)await go(next);else{document.querySelectorAll('[data-page]').forEach(x=>x.hidden=true);toast('برای هیچ بخشی دسترسی ندارید.',true)}}}
   catch(e){document.querySelector('main').insertAdjacentHTML('beforeend','<section class="wide"><div class="warn">مرورگر از IndexedDB پشتیبانی نمی‌کند یا دسترسی ذخیره‌سازی مسدود شده است.</div></section>')}
 })();
 </script>
