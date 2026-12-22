@@ -137,7 +137,8 @@ button.main{background:linear-gradient(110deg,#9864f5,#6944dc);color:#fff;border
 
 
 /* Staff-only login gate and site credit */
-html.auth-locked main{visibility:hidden!important;pointer-events:none!important}
+html.auth-locked,html.auth-locked body{height:100%;min-height:100%;overflow:hidden!important}
+html.auth-locked main{display:none!important}
 .auth-modal{z-index:1000;background:radial-gradient(ellipse at 50% 25%,#24164a 0%,#0b1020 58%,#050711 100%);backdrop-filter:blur(12px);padding:22px}
 .auth-dialog{width:min(410px,100%);padding:30px 24px 24px;border:1px solid #55428a;border-radius:24px;background:linear-gradient(155deg,#192341 0%,#10172b 72%,#15112b 100%);box-shadow:0 24px 90px #000b;text-align:center}
 .auth-mark{width:58px;height:58px;margin:0 auto 10px;display:grid;place-items:center;border-radius:19px;background:linear-gradient(135deg,#a17aff,#6040c8);color:#fff;font-size:23px;font-weight:900;letter-spacing:-1px;box-shadow:0 8px 26px #8158e955}
@@ -617,7 +618,7 @@ async function loginPrompt(){
   let busy=false;
   const submit=async()=>{if(busy)return;busy=true;$('authSubmit').disabled=true;
    try{const d=await api('POST',setup?'/api/setup-admin':'/api/login',{username:$('authUser').value,password:$('authPass').value});setToken(d.token);await loadConfig();drawCalc();$('authModal').hidden=true;document.documentElement.classList.remove('auth-locked');resolve(true)}
-   catch(e){$('authErr').textContent=e.message}
+   catch(e){const message=String(e?.message||'');const lower=message.toLowerCase();$('authErr').textContent=(lower.includes('invalid login credentials')||lower.includes('invalid credentials')||lower.includes('user not found')||lower.includes('email not confirmed')||lower.includes('invalid email or password')||lower.includes('نام کاربری یا رمز عبور نامعتبر'))?'نام کاربری یا رمز عبور اشتباه است.':(message||'ورود انجام نشد؛ دوباره تلاش کنید.')}
    finally{busy=false;$('authSubmit').disabled=false}
   };
   $('authSubmit').onclick=submit;$('authPass').onkeydown=e=>{if(e.key==='Enter')submit()};
