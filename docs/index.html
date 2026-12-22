@@ -298,8 +298,8 @@ th{color:#57d9bd!important}
   <div class="fields">
     <div class="lbl full">شماره سیستم<div class="chips" id="sysBtns"></div></div>
     <div class="lbl full">کنسول (خودکار)<div class="badge" id="console">—</div></div>
-    <div class="lbl full timebox">ساعت شروع<div class="time"><input id="st" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off" placeholder="مثلاً 1830" aria-label="ساعت شروع (چهار رقم)"><button type="button" data-now="s">الان</button></div></div>
-    <div class="lbl full timebox">ساعت پایان<div class="time"><input id="et" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off" placeholder="مثلاً 1930" aria-label="ساعت پایان (چهار رقم)"><button type="button" data-now="e">الان</button></div></div>
+    <div class="lbl full timebox">ساعت شروع<div class="time"><input id="st" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off" placeholder="00:00" aria-label="ساعت شروع (فرمت 24 ساعته، ساعت 00 تا 23 و دقیقه 00 تا 59)"><button type="button" data-now="s">الان</button></div></div>
+    <div class="lbl full timebox">ساعت پایان<div class="time"><input id="et" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off" placeholder="00:00" aria-label="ساعت پایان (فرمت 24 ساعته، ساعت 00 تا 23 و دقیقه 00 تا 59)"><button type="button" data-now="e">الان</button></div></div>
     <div class="full resetRow"><button type="button" class="ico" id="resetTime" aria-label="ریست ساعت شروع و پایان" title="ریست ساعت‌ها"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.5-5.8"/><path d="M4 3.5v4.2h4.2"/></svg></button></div>
     <div class="lbl full">تعداد نفرات<div class="chips four" id="playerBtns"></div></div>
     <div class="full fields" id="itemsBox"></div>
@@ -529,8 +529,19 @@ async function go(name){
 /* ---------- صندوق ---------- */
 let sys=null,players=1,pay='cash',bill=null;
 const qty={};
-const time=k=>{const d=digitsOf($(k+'t').value,4);if(d.length!==4)return'';const h=+d.slice(0,2),m=+d.slice(2);return h<24&&m<60?d.slice(0,2)+':'+d.slice(2):''};
-function fmtTime(el){const d=digitsOf(el.value,4);el.value=d.length>2?d.slice(0,2)+':'+d.slice(2):d}
+const time=k=>{const d=digitsOf($(k+'t').value,4);if(d.length!==4)return'';const h=+d.slice(0,2),m=+d.slice(2);return h<=23&&m<=59?d.slice(0,2)+':'+d.slice(2):''};
+function fmtTime(el){
+  const raw=digitsOf(el.value,8);let d='';
+  for(const ch of raw){
+    const n=d.length;
+    if(n===0&&+ch>2)break;
+    if(n===1&&+(d+ch)>23)break;
+    if(n===2&&+ch>5)break;
+    d+=ch;
+  }
+  el.value=d.length>2?d.slice(0,2)+':'+d.slice(2):d;
+  el.setCustomValidity('');
+}
 const toMin=t=>{const[h,m]=t.split(':').map(Number);return h*60+m};
 
 function drawCalc(){
@@ -547,7 +558,7 @@ function updateCalc(){
   const bad=k=>digitsOf($(k+'t').value,4).length>0&&!time(k);
   let msg='';
   if(!sy)msg='در پنل مدیریت حداقل یک سیستم تعریف کنید.';
-  else if(bad('s')||bad('e'))msg='ساعت را چهار رقمی وارد کنید (مثلاً 0930 یا 1830). ساعت تا 23 و دقیقه تا 59.';
+  else if(bad('s')||bad('e'))msg='ساعت را به فرمت 24 ساعته وارد کنید؛ ساعت 00 تا 23 و دقیقه 00 تا 59 (مثلاً 23:59 یا 00:00).';
   else if(!s||!e)msg='ساعت شروع و پایان را وارد کنید.';
   else if(s===e)msg='ساعت شروع و پایان یکسان است.';
   else if(!rate)msg='برای این حالت نرخی ثبت نشده است.';
@@ -699,7 +710,7 @@ document.addEventListener('click',async e=>{
   if(d.sys){sys=+d.sys;drawCalc();return}
   if(d.pl){players=+d.pl;drawCalc();return}
   if(d.pay){pay=d.pay;drawCalc();return}
-  if(d.now){$(d.now+'t').value=new Date().toTimeString().slice(0,5);updateCalc();return}
+  if(d.now){$(d.now+'t').value=new Date().toTimeString().slice(0,5);fmtTime($(d.now+'t'));updateCalc();return}
   if(t.id==='resetTime'){resetTimes();updateCalc();return}
   if(t.id==='save'&&bill){
     t.disabled=true;
