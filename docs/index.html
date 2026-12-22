@@ -401,7 +401,7 @@ let token=null,currentUser=null,supaRefreshToken=null;
 const SUPA_URL='https://cqnkgykjpdekcstsshtt.supabase.co';
 const SUPA_KEY='sb_publishable_ZQdOLaoFJO5tpQVYnCEYZw_WMgMDhNq';
 function setToken(t,refresh){
- token=t||null;if(refresh!==undefined)supaRefreshToken=refresh||null;
+ token=t||null;if(refresh!==undefined)supaRefreshToken=refresh||null;if(!token)supaRefreshToken=null;
  currentUser=null;
  try{if(token)localStorage.setItem('gn_supa_session',JSON.stringify({access_token:token,refresh_token:supaRefreshToken}));else localStorage.removeItem('gn_supa_session')}catch{}
  const b=$('logoutUser');if(b)b.hidden=!token;
@@ -525,7 +525,7 @@ async function cloudApi(method,path,body){
   if(!/^[a-zA-Z0-9_.-]{3,32}$/.test(username)||password.length<6||password.length>24)throw new Error('نام کاربری باید ۳ تا ۳۲ نویسه و رمز عبور ۶ تا ۲۴ نویسه باشد.');
   const existing=await supaRequest('/rest/v1/staff_profiles?select=id&username=eq.'+encodeURIComponent(username)+'&limit=1');
   if(existing?.length)throw new Error('این نام کاربری قبلاً ثبت شده است.');
-  const signup=await supaRequest('/auth/v1/signup',{method:'POST',body:JSON.stringify({email:authEmail(username),password})});
+  const signup=await supaRequest('/auth/v1/signup',{method:'POST',headers:{Authorization:'Bearer '+SUPA_KEY},body:JSON.stringify({email:authEmail(username),password})});
   if(!signup?.user?.id)throw new Error('ساخت حساب کاربری انجام نشد.');
   const permissions=Array.isArray(body.permissions)?body.permissions.filter(x=>PERMS.some(p=>p[0]===x)):[];
   await supaRpc('manage_staff_profile',{p_id:signup.user.id,p_username:username,p_permissions:permissions,p_active:true});
