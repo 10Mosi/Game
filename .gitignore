@@ -1,0 +1,22 @@
+# Database & backups (keep local, never commit)
+data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+.idea/
+.vscode/
+*.log
+
+# Node (if any)
+node_modules/
+npm-debug.log*
+.env
+.env.*
