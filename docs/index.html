@@ -373,8 +373,8 @@ async function localApi(method,path,body){
  if(method==='POST'&&p==='/api/pin'){await requirePerm('settings');if(body.lock===false){c.lock=false;await metaPut('config',c);return{ok:true}}if(!/^\d{4,12}$/.test(String(body.pin||'')))fail('رمز باید 4 تا 12 رقم باشد.');await metaPut('pin_hash',await pinHash(body.pin));c.lock=true;await metaPut('config',c);return{ok:true}}
  fail('درخواست ناشناخته است.')
 }
-let token=null,currentUser=null;try{token=sessionStorage.getItem('gn_token')}catch{}
-function setToken(t){token=t;currentUser=null;try{t?sessionStorage.setItem('gn_token',t):sessionStorage.removeItem('gn_token')}catch{}}
+let token=null,currentUser=null;
+function setToken(t){token=t;currentUser=null;}
 const PERMS=[['calc','محاسبه'],['save','ثبت حساب'],['book','دفتر و مشاهده حساب‌ها'],['delete','حذف حساب'],['report','گزارش'],['export','خروجی و پشتیبان'],['settings','تنظیمات و تعرفه‌ها'],['users','مدیریت کاربران']];
 const fullPerms=()=>PERMS.map(x=>x[0]);
 const userHash=s=>pinHash('GameCenterUser|'+s);
@@ -425,7 +425,7 @@ function show(name){
 const loaders={book:loadBook,report:loadReport,panel:loadPanel};
 async function go(name){
   if(!token&&!await loginPrompt())return;
-  const perm=PAGE_PERM[name];if(perm&&!await hasPerm(perm)){toast('برای این بخش دسترسی ندارید.',true);return}
+  const perm=PAGE_PERM[name];if(name==='panel'&&!await hasPerm('settings')&&!await hasPerm('users')){toast('برای این بخش دسترسی ندارید.',true);return}if(name!=='panel'&&perm&&!await hasPerm(perm)){toast('برای این بخش دسترسی ندارید.',true);return}
   show(name);
   if(!loaders[name])return;
   try{await loaders[name]()}
@@ -560,7 +560,7 @@ function loadPanel(){
   $('pinWarn').hidden=!cfg.pin_default;
   $('gTitle').value=draft.title;$('gRound').value=draft.round_to;$('gMin').value=draft.min_minutes;$('gDay').value=draft.day_start_hour;
   $('newPin').value='';
-  drawPanel();drawLock();drawUsers();
+  drawPanel();drawLock();if(await hasPerm('users'))drawUsers();else{ $('permissionChoices').hidden=true;$('createUser').hidden=true;$('usersRows').closest('.scroll').hidden=true;$('userName').parentElement.parentElement.hidden=true; }
 }
 async function drawUsers(){
  $('permissionChoices').innerHTML=PERMS.map(([k,l])=>'<label><span><input type="checkbox" data-newperm="'+k+'" checked> '+l+'</span></label>').join('');
