@@ -409,7 +409,9 @@ function setToken(t,refresh){
  try{if(token)localStorage.setItem('gn_supa_session',JSON.stringify({access_token:token,refresh_token:supaRefreshToken}));else localStorage.removeItem('gn_supa_session')}catch{}
  const b=$('logoutUser');if(b)b.hidden=!token;
 }
-try{const saved=JSON.parse(localStorage.getItem('gn_supa_session')||'null');if(saved?.access_token){token=saved.access_token;supaRefreshToken=saved.refresh_token||null}}catch{}
+// امنیت: نشست قبلی در بارگذاری مجدد پذیرفته نمی‌شود؛ ورود کارکنان هر بار اجباری است.
+try{localStorage.removeItem('gn_supa_session')}catch{}
+token=null;supaRefreshToken=null;currentUser=null;
 const PERMS=[['calc','محاسبه'],['save','ثبت حساب'],['book','دفتر و مشاهده حساب‌ها'],['delete','حذف حساب'],['report','گزارش'],['export','خروجی و پشتیبان'],['settings','تنظیمات و تعرفه‌ها'],['users','مدیریت کاربران']];
 const fullPerms=()=>PERMS.map(x=>x[0]);
 const userHash=s=>pinHash('GameCenterUser|'+s);
@@ -645,21 +647,33 @@ async function loadConfig(){
 /* ---------- ورود کاربر ---------- */
 async function loginPrompt(){
  document.documentElement.classList.add('auth-locked');
- const state=await api('GET','/api/auth-state'),setup=!state.hasUsers;
- $('authTitle').textContent=setup?'ساخت مدیر اصلی':'ورود کارکنان';
- $('authSubmit').textContent=setup?'ایجاد مدیر و ورود':'Log In';
- 
- $('authUser').value='';$('authPass').value='';$('authErr').textContent='';$('authModal').hidden=false;window.scrollTo(0,0);
+ const modal=$('authModal');
+ $('authTitle').textContent='ورود کارکنان';
+ $('authSubmit').textContent='ورود';
+ $('authUser').value='';$('authPass').value='';$('authErr').textContent='در حال بررسی وضعیت حساب‌ها…';
+ modal.hidden=false;window.scrollTo(0,0);
+ $('authSubmit').disabled=true;
+ let setup=false;
+ try{
+  const state=await api('GET','/api/auth-state');
+  setup=!state.hasUsers;
+  $('authTitle').textContent=setup?'ساخت مدیر اصلی':'ورود کارکنان';
+  $('authSubmit').textContent=setup?'ایجاد مدیر و ورود':'ورود';
+  $('authErr').textContent='';
+ }catch(e){
+  // فرم ورود حتی در زمان قطعی/خطای بررسی وضعیت باید قابل مشاهده بماند.
+  $('authErr').textContent='بررسی وضعیت حساب‌ها انجام نشد؛ اتصال را بررسی کنید و دوباره ورود را بزنید.';
+ }
+ $('authSubmit').disabled=false;
  return new Promise(resolve=>{
   let busy=false;
   const submit=async()=>{if(busy)return;busy=true;$('authSubmit').disabled=true;
-   try{const username=$('authUser').value.trim(),password=$('authPass').value;if(!username){$('authErr').textContent='نام کاربری را وارد کنید.';return}if(!password){$('authErr').textContent='رمز عبور را وارد کنید.';return}const d=await api('POST',setup?'/api/setup-admin':'/api/login',{username,password});setToken(d.token);await loadConfig();drawCalc();$('authModal').hidden=true;document.documentElement.classList.remove('auth-locked');document.body.style.position='';document.body.style.inset='';document.body.style.width='';window.scrollTo(0,0);resolve(true)}
+   try{const username=$('authUser').value.trim(),password=$('authPass').value;if(!username){$('authErr').textContent='نام کاربری را وارد کنید.';return}if(!password){$('authErr').textContent='رمز عبور را وارد کنید.';return}const d=await api('POST',setup?'/api/setup-admin':'/api/login',{username,password});setToken(d.token);await loadConfig();drawCalc();modal.hidden=true;document.documentElement.classList.remove('auth-locked');document.body.style.position='';document.body.style.inset='';document.body.style.width='';window.scrollTo(0,0);resolve(true)}
    catch(e){const message=String(e?.message||'');const lower=message.toLowerCase();const badCredentials=['invalid login credentials','invalid credentials','invalid_credentials','invalid_grant','user not found','invalid email or password','نام کاربری یا رمز عبور نامعتبر'].some(x=>lower.includes(x));$('authErr').textContent=badCredentials?'نام کاربری یا رمز عبور اشتباه است.':(lower.includes('email not confirmed')?'حساب کاربری هنوز تأیید نشده است.':(message||'ورود انجام نشد؛ دوباره تلاش کنید.'))}
    finally{busy=false;$('authSubmit').disabled=false}
   };
   $('authSubmit').onclick=submit;$('authPass').onkeydown=e=>{if(e.key==='Enter')submit()};
  });
-}
 
 /* ---------- صفحه‌ها ---------- */
 const ADMIN=['book','report','panel'];
