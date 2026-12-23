@@ -278,8 +278,8 @@ html.auth-locked main,html.auth-locked .site-credit,html.auth-locked #toast{disp
     <p class="auth-kicker">GAME CENTER</p>
     <h2 id="authTitle">ورود کارکنان</h2>
     <p class="auth-access">دسترسی برای کارکنان</p>
-    <label>نام کاربری<input id="authUser" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
-    <label>رمز عبور<input id="authPass" type="password" minlength="4" maxlength="24" autocomplete="current-password"></label>
+    <label>نام کاربری<input id="authUser" name="gamenet_login_id" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" data-1p-ignore="true" data-lpignore="true" data-bwignore="true"></label>
+    <label>رمز عبور<input id="authPass" name="gamenet_login_secret" type="password" minlength="4" maxlength="24" autocomplete="off" autocorrect="off" spellcheck="false" data-1p-ignore="true" data-lpignore="true" data-bwignore="true"></label>
     <p class="err" id="authErr" role="alert"></p>
     <div class="actions"><button type="button" class="main" id="authSubmit" style="flex:1">ورود</button></div>
   </div>
