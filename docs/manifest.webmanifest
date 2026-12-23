@@ -10,15 +10,9 @@
   "dir": "rtl",
   "icons": [
     {
-      "src": "game-icon.png?v=2",
+      "src": "Grok%20Image%202026-12-23%20at%2004.24.59.png",
       "sizes": "180x180",
       "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "icon.svg?v=2",
-      "sizes": "any",
-      "type": "image/svg+xml",
       "purpose": "any"
     }
   ]
