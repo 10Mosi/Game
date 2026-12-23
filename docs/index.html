@@ -394,7 +394,7 @@ async function localApi(method,path,body){
   if(!Array.isArray(ss)||!ss.length)fail('حداقل یک سیستم لازم است.');const nums=new Set();for(const x of ss){if(!Number.isInteger(x.num)||x.num<1||x.num>99||nums.has(x.num)||!names.has(x.console))fail('شماره یا کنسول سیستم نامعتبر است.');nums.add(x.num)}
   if(!Array.isArray(its)||its.length>30||its.some(x=>!x.name||!x.name.trim()||!Number.isInteger(x.price)||x.price<0))fail('فهرست اقلام نامعتبر است.');
   if(!Number.isInteger(st.round_to)||st.round_to<0||!Number.isInteger(st.min_minutes)||st.min_minutes<0||st.min_minutes>600||!Number.isInteger(st.day_start_hour)||st.day_start_hour<0||st.day_start_hour>12||!st.title||!st.title.trim())fail('تنظیمات عمومی نامعتبر است.');
-  const next={...c,title:st.title.trim(),round_to:st.round_to,min_minutes:st.min_minutes,day_start_hour:st.day_start_hour,consoles:cs.map(x=>({name:x.name.trim(),p:x.p})),systems:ss,items:its.map((x,i)=>({id:c.items[i]&&c.items[i].id||i+1,name:x.name.trim(),price:x.price}))};
+  const next={...c,title:st.title.trim(),round_to:st.round_to,min_minutes:st.min_minutes,day_start_hour:st.day_start_hour,consoles:cs.map(x=>({name:x.name.trim(),p:x.p})),systems:ss,items:its.map((x,i)=>({id:Number.isInteger(x.id)&&x.id>0?x.id:(c.items[i]&&c.items[i].id||i+1),name:x.name.trim(),price:x.price}))};
   await metaPut('config',next);return {...next,today:localDay(new Date(),next.day_start_hour),pin_default:false}
  }
  if(method==='POST'&&p==='/api/pin'){await requirePerm('settings');if(body.lock===false){c.lock=false;await metaPut('config',c);return{ok:true}}if(!/^\d{4,12}$/.test(String(body.pin||'')))fail('رمز باید 4 تا 12 رقم باشد.');await metaPut('pin_hash',await pinHash(body.pin));c.lock=true;await metaPut('config',c);return{ok:true}}
@@ -522,6 +522,33 @@ async function cloudApi(method,path,body){
   return{token};
  }
  if(method==='GET'&&p==='/api/config')return await cloudConfig();
+ if(method==='PUT'&&p==='/api/config'){
+  await requirePerm('settings');
+  const cs=body?.consoles,ss=body?.systems,its=body?.items,st=body?.settings||{};
+  if(!Array.isArray(cs)||!cs.length)throw new Error('حداقل یک کنسول لازم است.');
+  const names=new Set();
+  for(const x of cs){
+   const name=String(x?.name||'').trim();
+   if(!name||names.has(name))throw new Error('نام کنسول نامعتبر یا تکراری است.');
+   names.add(name);
+   if(!Array.isArray(x.p)||x.p.length!==4||!x.p.every(v=>Number.isSafeInteger(v)&&v>=0&&v<=100000000))throw new Error('نرخ کنسول نامعتبر است.');
+  }
+  if(!Array.isArray(ss)||!ss.length)throw new Error('حداقل یک سیستم لازم است.');
+  const nums=new Set();
+  for(const x of ss){
+   if(!Number.isInteger(x?.num)||x.num<1||x.num>99||nums.has(x.num)||!names.has(x.console))throw new Error('شماره یا کنسول سیستم نامعتبر است.');
+   nums.add(x.num);
+  }
+  if(!Array.isArray(its)||its.length>30||its.some(x=>!String(x?.name||'').trim()||!Number.isSafeInteger(x.price)||x.price<0||x.price>100000000))throw new Error('فهرست خوراکی‌ها یا قیمت آن‌ها نامعتبر است.');
+  const itemIds=its.map((x,i)=>Number.isInteger(x.id)&&x.id>0?x.id:(i+1));
+  if(new Set(itemIds).size!==itemIds.length)throw new Error('شناسه خوراکی‌ها تکراری است.');
+  if(!Number.isSafeInteger(st.round_to)||st.round_to<0||st.round_to>100000000||!Number.isInteger(st.min_minutes)||st.min_minutes<0||st.min_minutes>600||!Number.isInteger(st.day_start_hour)||st.day_start_hour<0||st.day_start_hour>12||!String(st.title||'').trim())throw new Error('تنظیمات عمومی نامعتبر است.');
+  const current=await cloudConfig();
+  const next={...current,title:String(st.title).trim(),round_to:st.round_to,min_minutes:st.min_minutes,day_start_hour:st.day_start_hour,consoles:cs.map(x=>({name:String(x.name).trim(),p:x.p})),systems:ss.map(x=>({num:x.num,console:x.console})),items:its.map((x,i)=>({id:itemIds[i],name:String(x.name).trim(),price:x.price}))};
+  const saved=await supaRequest('/rest/v1/app_config?id=eq.true',{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({data:next})});
+  if(!Array.isArray(saved)||saved.length!==1)throw new Error('تنظیمات در پایگاه داده ذخیره نشد؛ رکورد تنظیمات پیدا نشد.');
+  return {...next,today:localDay(new Date(),next.day_start_hour),pin_default:false};
+ }
  if(method==='POST'&&p==='/api/pin')return await localApi(method,path,body);
  if(method==='GET'&&p==='/api/users') {await requirePerm('users');return await getUsers()}
  if(method==='POST'&&p==='/api/users'){
@@ -818,7 +845,7 @@ async function saveConfig(){
   button.disabled=true;button.textContent='در حال ذخیره…';
   saveStatus('saving','در حال ذخیره تغییرات در فضای ابری…');
   try{
-    const out=await api('PUT','/api/config',{consoles:draft.consoles.map(c=>({name:c.name,p:c.p})),systems:draft.systems,items:draft.items.map(i=>({name:i.name,price:i.price})),settings:{title:draft.title,round_to:draft.round_to,min_minutes:draft.min_minutes,day_start_hour:draft.day_start_hour}});
+    const out=await api('PUT','/api/config',{consoles:draft.consoles.map(c=>({name:c.name,p:c.p})),systems:draft.systems,items:draft.items.map(i=>({id:i.id,name:i.name,price:i.price})),settings:{title:draft.title,round_to:draft.round_to,min_minutes:draft.min_minutes,day_start_hour:draft.day_start_hour}});
     cfg=out;$('title').textContent=cfg.title;document.title=cfg.title;
     cfg.today=out.today||localDay(new Date(),cfg.day_start_hour);
     loadPanel();drawCalc();
