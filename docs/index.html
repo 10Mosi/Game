@@ -355,11 +355,6 @@ async function localApi(method,path,body){
   if(users.some(x=>x.username.toLowerCase()===username.toLowerCase()))fail('این نام کاربری قبلاً ثبت شده است.');
   users.push({id:crypto.randomUUID(),username,passwordHash:await userHash(password),admin:false,active:true,permissions:Array.isArray(body.permissions)?body.permissions.filter(x=>PERMS.some(p=>p[0]===x)):[]});await setUsers(users);return{ok:true};
  }
- if(method==='PATCH'&&/^\/api\/users\/[^/]+\/password$/.test(p)){
-  await requirePerm('users');const id=p.split('/')[3],password=String(body?.password||'');
-  if(password.length<6||password.length>24)throw new Error('رمز جدید باید بین ۶ تا ۲۴ نویسه باشد.');
-  await manageStaffUser('set_password',id,password);return{ok:true};
- }
  if(method==='PATCH'&&p.startsWith('/api/users/')){
   await requirePerm('users');const users=await getUsers(),u=users.find(x=>x.id===p.split('/').pop());if(!u||u.admin)fail('کاربر قابل ویرایش نیست.');
   if(Array.isArray(body.permissions))u.permissions=body.permissions.filter(x=>PERMS.some(p=>p[0]===x));
@@ -540,6 +535,11 @@ async function cloudApi(method,path,body){
   const permissions=Array.isArray(body.permissions)?body.permissions.filter(x=>PERMS.some(p=>p[0]===x)):[];
   await supaRpc('manage_staff_profile',{p_id:signup.user.id,p_username:username,p_permissions:permissions,p_active:true});
   return{ok:true};
+ }
+ if(method==='PATCH'&&/^\/api\/users\/[^/]+\/password$/.test(p)){
+  await requirePerm('users');const id=p.split('/')[3],password=String(body?.password||'');
+  if(password.length<6||password.length>24)throw new Error('رمز جدید باید بین ۶ تا ۲۴ نویسه باشد.');
+  await manageStaffUser('set_password',id,password);return{ok:true};
  }
  if(method==='PATCH'&&p.startsWith('/api/users/')){
   await requirePerm('users');
