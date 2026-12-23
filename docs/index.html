@@ -690,7 +690,7 @@ async function askPin(){
  if(!saved){toast('رمز مدیر ثبت نشده است؛ از بخش امنیت مدیر رمز جدید ثبت کنید.',true);return false}
  const entered=prompt('برای ورود به این بخش، رمز مدیر را وارد کنید:');
  if(entered===null)return false;
- if(!/^\\d{4,12}$/.test(entered)||await pinHash(entered)!==saved){toast('رمز مدیر اشتباه است.',true);return false}
+ if(!/^\d{4,12}$/.test(entered)||await pinHash(entered)!==saved){toast('رمز مدیر اشتباه است.',true);return false}
  pinUnlocked=true;return true;
 }
 async function go(name){
@@ -955,7 +955,7 @@ document.addEventListener('click',async e=>{
   }
   if(t.id==='setPin'){
     const pin=$('newPin').value;
-     if(!/^\\d{4,12}$/.test(pin)){toast('رمز باید ۴ تا ۱۲ رقم باشد.',true);return}
+     if(!/^\d{4,12}$/.test(pin)){toast('رمز باید ۴ تا ۱۲ رقم باشد.',true);return}
      try{await api('POST','/api/pin',{pin});pinUnlocked=true;$('newPin').value='';await loadConfig();loadPanel();toast('رمز جدید ثبت شد.')}
     catch(err){err.auth?go('panel'):toast(err.message,true)}return}
   if(t.id==='noLock'){
