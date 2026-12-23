@@ -397,7 +397,7 @@ async function localApi(method,path,body){
   const next={...c,title:st.title.trim(),round_to:st.round_to,min_minutes:st.min_minutes,day_start_hour:st.day_start_hour,consoles:cs.map(x=>({name:x.name.trim(),p:x.p})),systems:ss,items:its.map((x,i)=>({id:Number.isInteger(x.id)&&x.id>0?x.id:(c.items[i]&&c.items[i].id||i+1),name:x.name.trim(),price:x.price}))};
   await metaPut('config',next);return {...next,today:localDay(new Date(),next.day_start_hour),pin_default:false}
  }
- if(method==='POST'&&p==='/api/pin'){await requirePerm('settings');if(body.lock===false){c.lock=false;await metaPut('config',c);return{ok:true}}if(!/^\d{4,12}$/.test(String(body.pin||'')))fail('رمز باید 4 تا 12 رقم باشد.');await metaPut('pin_hash',await pinHash(body.pin));c.lock=true;await metaPut('config',c);return{ok:true}}
+ if(method==='POST'&&p==='/api/pin'){await requirePerm('settings');if(body.lock===false){c.lock=false;await metaPut('pin_hash',null);await metaPut('config',c);return{ok:true}}if(!/^\d{4,12}$/.test(String(body.pin||'')))fail('رمز باید 4 تا 12 رقم باشد.');await metaPut('pin_hash',await pinHash(body.pin));c.lock=true;await metaPut('config',c);return{ok:true}}
  fail('درخواست ناشناخته است.')
 }
 let token=null,currentUser=null,supaRefreshToken=null;
@@ -684,10 +684,20 @@ function show(name){
   document.querySelectorAll('[data-go]').forEach(x=>x.dataset.go===name?x.setAttribute('aria-current','page'):x.removeAttribute('aria-current'));
 }
 const loaders={book:loadBook,report:loadReport,panel:loadPanel};
+let pinUnlocked=false;
+async function askPin(){
+ const saved=await metaGet('pin_hash');
+ if(!saved){toast('رمز مدیر ثبت نشده است؛ از بخش امنیت مدیر رمز جدید ثبت کنید.',true);return false}
+ const entered=prompt('برای ورود به این بخش، رمز مدیر را وارد کنید:');
+ if(entered===null)return false;
+ if(!/^\\d{4,12}$/.test(entered)||await pinHash(entered)!==saved){toast('رمز مدیر اشتباه است.',true);return false}
+ pinUnlocked=true;return true;
+}
 async function go(name){
   if(!token&&!await loginPrompt())return;
   const perm=PAGE_PERM[name];if(name==='panel'&&!await hasPerm('settings')&&!await hasPerm('users')){toast('برای این بخش دسترسی ندارید.',true);return}if(name!=='panel'&&perm&&!await hasPerm(perm)){toast('برای این بخش دسترسی ندارید.',true);return}
-  show(name);
+  if(ADMIN.includes(name)&&cfg?.lock&&!pinUnlocked&&!await askPin())return;
+   show(name);
   if(!loaders[name])return;
   try{await loaders[name]()}
   catch(e){
@@ -944,14 +954,16 @@ document.addEventListener('click',async e=>{
     t.disabled=true;try{await api('PATCH','/api/users/'+passwordTargetId+'/password',{password});$('userPasswordModal').hidden=true;$('userPasswordInput').value='';$('userPasswordConfirm').value='';passwordTargetId=null;toast('رمز کاربر با موفقیت تغییر کرد.')}catch(err){$('userPasswordErr').textContent=err.message||'تغییر رمز انجام نشد.'}finally{t.disabled=false}return;
   }
   if(t.id==='setPin'){
-    try{await api('POST','/api/pin',{pin:$('newPin').value});$('newPin').value='';await loadConfig();loadPanel();toast('رمز جدید ثبت شد.')}
+    const pin=$('newPin').value;
+     if(!/^\\d{4,12}$/.test(pin)){toast('رمز باید ۴ تا ۱۲ رقم باشد.',true);return}
+     try{await api('POST','/api/pin',{pin});pinUnlocked=true;$('newPin').value='';await loadConfig();loadPanel();toast('رمز جدید ثبت شد.')}
     catch(err){err.auth?go('panel'):toast(err.message,true)}return}
   if(t.id==='noLock'){
-    try{await api('POST','/api/pin',{lock:false});await loadConfig();loadPanel();toast('قفل برداشته شد.')}
+    try{await api('POST','/api/pin',{lock:false});pinUnlocked=false;await loadConfig();loadPanel();toast('قفل برداشته شد.')}
     catch(err){err.auth?go('panel'):toast(err.message,true)}return}
   if(t.id==='dlDb'){try{await requirePerm('export');await download('/api/backup','gamenet-'+cfg.today+'.json')}catch(err){toast(err.message,true)}return}
   if(t.id==='dlCsv'){try{await requirePerm('export');await download('/api/export','gamenet-all.csv')}catch(err){toast(err.message,true)}return}
-  if(t.id==='logout'||t.id==='logoutUser'){document.documentElement.classList.add('auth-locked');setToken(null);currentUser=null;cal=null;show('calc');await loginPrompt()}
+  if(t.id==='logout'||t.id==='logoutUser'){document.documentElement.classList.add('auth-locked');setToken(null);currentUser=null;pinUnlocked=false;cal=null;show('calc');await loginPrompt()}
 });
 
 function setView(v,save){
