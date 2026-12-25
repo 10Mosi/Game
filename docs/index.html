@@ -439,7 +439,15 @@ async function refreshSupaSession(){
 async function supaRequest(path,options={},retry=true){
  const headers={apikey:SUPA_KEY,'Content-Type':'application/json',...(options.headers||{})};
  headers.Authorization=options.headers?.Authorization||('Bearer '+(token||SUPA_KEY));
- const r=await fetch(SUPA_URL+path,{...options,headers});
+ const controller=new AbortController();
+ const timeout=setTimeout(()=>controller.abort(),12000);
+ let r;
+ try{
+  r=await fetch(SUPA_URL+path,{...options,headers,signal:controller.signal});
+ }catch(e){
+  if(controller.signal.aborted)throw new Error('پاسخ سرور در ۱۲ ثانیه دریافت نشد؛ اتصال اینترنت یا دسترسی به Supabase را بررسی کنید.');
+  throw e;
+ }finally{clearTimeout(timeout)}
  const raw=await r.text();let data=null;try{data=raw?JSON.parse(raw):null}catch{data=raw}
  if(r.status===401&&retry&&supaRefreshToken&&await refreshSupaSession())return supaRequest(path,options,false);
  if(!r.ok)throw supaError(data,r.status);
